@@ -18,11 +18,16 @@
                 <option value="indoor">Indoor only</option>
                 <option value="outdoor">Outdoor only</option>
             </select>
-            <small id="record-scope-help">Indoor only includes indoor, virtual, and GPS-less activities without an outdoor classification. Outdoor only excludes them.</small>
+            <small id="record-scope-help" class="visually-hidden">Indoor includes virtual and GPS-less activities without an outdoor classification.</small>
         </label>
+        <PacePanel Title="How records qualify" Help="true">
+            <p>Indoor includes virtual activities and GPS-less recordings unless classified as outdoor.</p>
+            <p>Distance bests require GPS, except for rowing with recorded distance. Indoor timed distance bests can also use recorded distance. Pauses and gaps count towards elapsed time.</p>
+            <p>Power bests need at least 98% coverage with no sample gap over five seconds.</p>
+        </PacePanel>
     </Actions>
 </PageHeader>
-<form class="filter-bar" aria-label="Record period" @onsubmit="ApplyRecordPeriod" @onsubmit:preventDefault>
+<form class="filter-bar record-period" aria-label="Record period" @onsubmit="ApplyRecordPeriod" @onsubmit:preventDefault>
     <ReportingDateFilter Value="_dates" Periods="_periods" Error="@_dateError" Changed="RecordDatesChanged" />
     <button class="button primary" type="submit" disabled="@(_dateError is not null)">Apply record period</button>
     <button class="button" type="button" @onclick="Load" disabled="@(_loading || _datesDirty || _dateError is not null)">Refresh records</button>
@@ -62,10 +67,6 @@
         </div>
     </nav>
 }
-<details class="notice subtle methodology">
-    <summary>How records qualify</summary>
-    <p>Only achieved benchmarks are shown. Rowing distance bests can use valid per-point recorded distance without GPS; other sports require valid GPS. Distance and timed distance bests use elapsed time, so pauses and recording gaps count. Indoor activities can qualify for timed distance bests from valid per-point recorded distance. Power bests require at least 98% coverage with no sample gap over 5 seconds.</p>
-</details>
 @if (_hasPendingSnapshots)
 {
     <div class="notice" role="status">Some record snapshots are being recalculated. <button class="button" @onclick="Load">Reload records</button></div>
@@ -118,11 +119,11 @@ else
         var timedDistanceRecords = sportGroup.Where(record => record.Kind == RecordKind.TimedDistanceEffort).ToArray();
         var powerRecords = sportGroup.Where(record => record.Kind == RecordKind.PowerCurve).ToArray();
         <section class="panel records-panel">
-            <div class="panel-heading"><h2>@sportGroup.Key</h2><span>@ScopeLabel</span></div>
+            <div class="panel-heading"><h2><PaceIcon Name="@sportGroup.Key.ToString()" Size="22" /> @sportGroup.Key</h2><span>@ScopeLabel</span></div>
             @if (activityRecords.Length > 0)
             {
                 <div class="records-section">
-                    <h3>Activity records</h3>
+                    <h3><PaceIcon Name="cup" /> Activity records</h3>
                     @RecordTable(activityRecords, $"{sportGroup.Key} activity records")
                 </div>
             }
@@ -143,7 +144,7 @@ else
             @if (powerRecords.Length > 0)
             {
                 <div class="records-section">
-                    <h3>Power bests</h3>
+                    <h3><PaceIcon Name="pulse" /> Power bests</h3>
                     @RecordTable(powerRecords, $"{sportGroup.Key} power bests")
                 </div>
             }

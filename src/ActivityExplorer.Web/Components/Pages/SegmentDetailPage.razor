@@ -46,6 +46,11 @@ else
     }
     <StatusMessage Message="@_recomputeStatus" IsError="@_recomputeFailed" />
 
+    <nav class="section-links" aria-label="Segment sections">
+        <a href="/segments"><PaceIcon Name="segments" Size="16" /> Segments</a>
+        <a href="@(Navigation.Uri.Split('#')[0] + "#segment-history")"><PaceIcon Name="clock" Size="16" /> Effort history</a>
+        @if (_segment.SelectedEffortId.HasValue && !IsComparing && _segment.SelectedEffortPoints.Count > 1) { <a href="@(Navigation.Uri.Split('#')[0] + "#selected-effort-diagnostics")"><PaceIcon Name="pulse" Size="16" /> Diagnostics</a> }
+    </nav>
     <section class="metric-grid five">
         <MetricCard Label="Distance" Value="@Format.Distance(_segment.Summary.DistanceMeters)" />
         <MetricCard Label="Ascent" Value="@Value(_segment.Summary.ElevationGain, "m")" />
@@ -164,7 +169,7 @@ else
 
     <section class="panel">
         <div class="panel-heading">
-            <div><h2>Effort history</h2><p class="muted">Repeated passes remain separate. Speed and pace use the saved segment distance divided by elapsed time. Select a row to inspect its exact recorded stream slice.</p></div>
+            <div><h2 id="segment-history" tabindex="-1">Effort history</h2><p class="muted">Repeated passes remain separate. Speed and pace use the saved segment distance divided by elapsed time. Select a row to inspect its exact recorded stream slice.</p></div>
             <label class="compact-select"><span>Sort by</span><select @bind="_effortSort" @bind:after="ApplyEffortFilters"><option value="rank">Rank</option><option value="date">Newest</option><option value="elapsed">Elapsed time</option><option value="speed">Speed / pace</option><option value="heart-rate">Heart rate</option><option value="power">Power</option></select></label>
         </div>
         <div class="form-grid effort-filters">
@@ -242,7 +247,7 @@ else
         </section>
         <section class="panel effort-diagnostics" aria-labelledby="selected-effort-diagnostics">
             <div class="panel-heading">
-                <div><h2 id="selected-effort-diagnostics">Recorded effort diagnostics</h2><p class="muted">These values describe the selected GPS and elevation slice. Differences from the saved segment can reflect recording noise or small path variations and do not change the comparison ranking.</p></div>
+                <div><h2 id="selected-effort-diagnostics" tabindex="-1">Recorded effort diagnostics</h2><p class="muted">These values describe the selected GPS and elevation slice. Differences from the saved segment can reflect recording noise or small path variations and do not change the comparison ranking.</p></div>
                 <span class="badge">@(selected.MetricsCurrent ? "Current calculation" : "Legacy calculation")</span>
             </div>
             <section class="metric-grid">

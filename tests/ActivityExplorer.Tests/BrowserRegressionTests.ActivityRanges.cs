@@ -170,12 +170,10 @@ public sealed partial class BrowserRegressionTests
             await page.Keyboard.PressAsync("Tab");
             await page.WaitForFunctionAsync("end => Number(document.querySelector('.activity-range-control').dataset.rangeEnd) < end", beforeKeyboard);
             await page.GetByRole(AriaRole.Button, new() { Name = "Finish selecting", Exact = true }).ClickAsync();
-            await chart.Locator(".chart-accessible-values > summary").ClickAsync();
-            var otherOutput = await page.Locator(".time-series-chart").Nth(1).Locator(".chart-exact-output").TextContentAsync();
-            await chart.GetByRole(AriaRole.Slider).FocusAsync();
-            await page.Keyboard.PressAsync("End");
-            await Assertions.Expect(chart.Locator(".chart-exact-output")).ToContainTextAsync("Sample 600 of 600");
-            Assert.Equal(otherOutput, await page.Locator(".time-series-chart").Nth(1).Locator(".chart-exact-output").TextContentAsync());
+            await Assertions.Expect(chart.GetByRole(AriaRole.Slider)).ToBeEnabledAsync();
+            await chart.GetByRole(AriaRole.Slider).PressAsync("End");
+            await Assertions.Expect(chart.GetByRole(AriaRole.Slider)).ToHaveAttributeAsync("aria-valuetext", new Regex("600 of 600"));
+            await Assertions.Expect(page.Locator(".time-series-chart").Nth(1).Locator(".chart-tooltip.visible")).ToHaveCountAsync(1);
             await AssertRangeResponsiveAsync(page, root);
             await page.GetByRole(AriaRole.Button, new() { Name = "Clear selection", Exact = true }).ClickAsync();
             await Assertions.Expect(page.Locator(".activity-range-control")).ToHaveCountAsync(0);
@@ -184,7 +182,7 @@ public sealed partial class BrowserRegressionTests
             await page.GotoAsync(origin + attempts + "&view=progress", navigation);
             await Assertions.Expect(page.Locator(".history-table .attempt-range-link")).ToHaveAttributeAsync("href", exactHref);
             await Assertions.Expect(page.Locator(".history-table tbody th a")).ToHaveAttributeAsync("href", $"/activities/{seed.DenseActivityId}");
-            await Assertions.Expect(page.Locator(".chart-exact-output .attempt-range-link")).ToHaveAttributeAsync("href", exactHref);
+            await Assertions.Expect(page.Locator(".benchmark-progress-chart .attempt-range-link")).ToHaveAttributeAsync("href", exactHref);
             if (useLongPolling) await page.AddInitScriptAsync("window.WebSocket = undefined;");
             // SignalR long polling remains active after the records render.
             await page.GotoAsync(origin + $"/records/attempts?sport=cycling&kind=distance&key=Longest%20distance&owner={seed.OwnerId}",
@@ -318,7 +316,7 @@ public sealed partial class BrowserRegressionTests
 
     private static async Task AssertRangeResponsiveAsync(IPage page, string root)
     {
-        var captureDirectory = Path.Combine(root, "artifacts", "range-ui");
+        var captureDirectory = Path.Combine(CaptureRoot(root), "range-ui");
         Directory.CreateDirectory(captureDirectory);
         foreach (var width in new[] { 320, 360, 375, 768, 1121, 1280, 1920 })
         {

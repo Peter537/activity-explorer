@@ -6,7 +6,7 @@
 @inject ILogger<Goals> Logger
 
 <PageTitle>Goals - Activity Explorer</PageTitle>
-<PageHeader Title="Goals"><Actions><a class="button primary" href="/goals/new">New goal</a></Actions></PageHeader>
+<PageHeader Title="Goals"><Actions><a class="button primary" href="/goals/new"><PaceIcon Name="plus" /> New goal</a></Actions></PageHeader>
 <form class="filter-bar" aria-label="Goal filters" @onsubmit="ApplyAsync" @onsubmit:preventDefault>
     <label><span>Goal view</span><select @bind="_view" @bind:after="ChangeView"><option value="current">Current and upcoming</option><option value="all">All</option><option value="archived">Archived</option></select></label>
     <label><span>Goal name</span><input type="search" @bind="_search" @bind:event="oninput" @bind:after="FiltersEdited" /></label>
@@ -26,7 +26,7 @@ else if (_goals.Count == 0 && HasFindingFilters)
 }
 else if (_goals.Count == 0)
 {
-    <section class="empty-state"><h2>No goals in this view</h2><p>Set a target for your distance, moving time, ascent, activities, or active days.</p><a class="button primary" href="/goals/new">Create a goal</a>@if (_view != "all") { <a class="button" href="/goals?view=all">View all goals</a> }</section>
+    <section class="empty-state forest-invite"><h2>No goals in this view</h2><p>Set a target for your distance, moving time, ascent, activities, or active days.</p><a class="button primary" href="/goals/new">Create a goal</a>@if (_view != "all") { <a class="button" href="/goals?view=all">View all goals</a> }</section>
 }
 else
 {
@@ -34,8 +34,8 @@ else
     <div class="goal-list">
     @foreach (var item in _goals)
     {
-        <article class="panel" @key="item.Goal.Id">
-            <div class="panel-heading"><h2><a href="@GoalDisplay.Url(item.Goal.Id)">@item.Goal.Definition.Name</a></h2><span>@GoalDisplay.Recurrence(item.Goal.Schedule.Recurrence)</span></div>
+        <article class="panel goal-card" @key="item.Goal.Id">
+            <div class="panel-heading"><h2><a href="@GoalDisplay.Url(item.Goal.Id)"><PaceIcon Name="target" /> @item.Goal.Definition.Name</a></h2><span>@GoalDisplay.Recurrence(item.Goal.Schedule.Recurrence)</span></div>
             <p class="goal-owner">@item.Goal.OwnerName · @item.Goal.TimeZoneId@if (item.Goal.Archived) { <text> · Archived</text> }</p>
             @if (item.Error is not null) { <p class="notice error">@item.Error <a href="/profiles">Open Profiles</a></p> }
             else if (item.Edition is not null) { <GoalProgress Edition="item.Edition" Metric="item.Goal.Schedule.Metric" /> }

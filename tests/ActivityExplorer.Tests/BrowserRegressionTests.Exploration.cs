@@ -286,7 +286,7 @@ public sealed partial class BrowserRegressionTests
 
     private static async Task AssertExplorationResponsiveAsync(IPage page)
     {
-        var captures = Path.Combine(FindRepositoryRoot(), "artifacts", "exploration-ui");
+        var captures = Path.Combine(CaptureRoot(FindRepositoryRoot()), "exploration-ui");
         Directory.CreateDirectory(captures);
         foreach (var width in new[] { 320, 360, 375, 768, 1121, 1280, 1920 })
         {

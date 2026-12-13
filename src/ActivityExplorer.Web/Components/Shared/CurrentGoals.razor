@@ -1,16 +1,26 @@
 @implements IDisposable
+@inject IJSRuntime JS
 @inject IGoalService Goals
 @inject ProfileState Profiles
 @inject ILogger<CurrentGoals> Logger
 
 <section class="panel current-goals" aria-label="Current goals">
-    <div class="panel-heading"><h2>Current goals</h2><a href="/goals">View all goals</a></div>
-    <p class="muted">Goals use their own sport and dates, independently of dashboard filters.</p>
+    <div class="panel-heading"><h2><PaceIcon Name="target" Size="21" /> Current goals</h2><a href="/goals" aria-label="View all goals"><PaceIcon Name="next" /></a></div>
+    <p class="muted">Goals use their own sports and dates.</p>
     @if (_loading) { <p role="status">Loading goals...</p> }
     else if (_error is not null) { <div class="notice error" role="alert"><p>@_error</p><button class="button" @onclick="LoadAsync">Retry goals</button></div> }
-    else if (_goals.Count == 0) { <p>No current goals. <a href="/goals/new">Create a goal</a> or <a href="/goals">view upcoming goals</a>.</p> }
+    else if (_goals.Count == 0) { <div class="goal-invitation"><h3>Set your next target</h3><p>Choose a distance, time or activity target and track your progress here.</p><a class="button primary" href="/goals/new"><PaceIcon Name="plus" /> Create a goal</a></div> }
     else
     {
+        @if (_goals.Count > 1)
+        {
+            <div class="goal-controls">
+                <button class="button" aria-label="Previous goal" @onclick="() => StepAsync(-1)"><PaceIcon Name="left" Size="16" /></button>
+                <span>Explore @_goals.Count goals</span>
+                <button class="button" aria-label="Next goal" @onclick="() => StepAsync(1)"><PaceIcon Name="right" Size="16" /></button>
+            </div>
+        }
+        <div class="goal-track" @ref="_track">
         @foreach (var item in _goals)
         {
             <article class="current-goal" @key="item.Goal.Id">
@@ -19,10 +29,13 @@
                 else if (item.Edition is not null) { <GoalProgress Edition="item.Edition" Metric="item.Goal.Schedule.Metric" /> }
             </article>
         }
+        </div>
     }
 </section>
 
 @code {
+    private ElementReference _track;
+    private async Task StepAsync(int step) => await JS.InvokeVoidAsync("paceLibrary.stepGoal", _track, step);
     [Parameter] public int RefreshKey { get; set; }
     private int _lastRefresh = -1;
     private IReadOnlyList<GoalSummary> _goals = [];

@@ -1,14 +1,19 @@
 <nav class="nav-menu" aria-label="Primary navigation">
-    <NavLink href="/" Match="NavLinkMatch.All"><span aria-hidden="true">&#9632;</span>Dashboard</NavLink>
-    <NavLink href="/calendar"><span aria-hidden="true">&#9638;</span>Calendar</NavLink>
-    <NavLink href="/goals"><span aria-hidden="true">&#9673;</span>Goals</NavLink>
-    <NavLink href="/map"><span aria-hidden="true">&#9678;</span>World Map</NavLink>
-    <NavLink href="/activities"><span aria-hidden="true">&#9654;</span>Activities</NavLink>
-    <NavLink href="/segments"><span aria-hidden="true">&#8644;</span>Segments</NavLink>
-    <NavLink href="/routes"><span aria-hidden="true">&#8982;</span>Routes</NavLink>
-    <NavLink href="/records"><span aria-hidden="true">&#9733;</span>Records</NavLink>
-    <NavLink href="/badges"><span aria-hidden="true">&#11042;</span>Badges</NavLink>
-    <NavLink href="/imports"><span aria-hidden="true">&#8681;</span>Imports</NavLink>
-    <NavLink href="/profiles"><span aria-hidden="true">&#9787;</span>Profiles</NavLink>
-    <NavLink href="/settings"><span aria-hidden="true">&#9881;</span>Settings</NavLink>
+    <div class="nav-group">Training</div>
+    <NavLink href="/" Match="NavLinkMatch.All"><PaceIcon Name="dashboard" />Overview</NavLink>
+    <NavLink href="/activities"><PaceIcon Name="pulse" />Activities</NavLink>
+    <NavLink href="/calendar"><PaceIcon Name="calendar" />Calendar</NavLink>
+    <NavLink href="/year"><PaceIcon Name="year" />Year view</NavLink>
+    <NavLink href="/goals"><PaceIcon Name="target" />Goals</NavLink>
+    <div class="nav-group">Explore</div>
+    <NavLink href="/map"><PaceIcon Name="map" />World Map</NavLink>
+    <NavLink href="/routes"><PaceIcon Name="route" />Routes</NavLink>
+    <NavLink href="/segments"><PaceIcon Name="segments" />Segments</NavLink>
+    <NavLink href="/records"><PaceIcon Name="cup" />Records</NavLink>
+    <NavLink href="/badges"><PaceIcon Name="badge" />Badges</NavLink>
+    <div class="nav-group">Manage</div>
+    <NavLink href="/imports"><PaceIcon Name="up" />Imports</NavLink>
+    <NavLink href="/profiles"><PaceIcon Name="profiles" />Profiles</NavLink>
+    <NavLink href="/settings"><PaceIcon Name="filter" />Settings</NavLink>
+    <NavLink href="/mcp"><PaceIcon Name="plug" />MCP access</NavLink>
 </nav>

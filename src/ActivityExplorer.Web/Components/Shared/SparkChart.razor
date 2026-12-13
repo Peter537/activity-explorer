@@ -24,15 +24,47 @@
                                   y1="@Invariant(tick.Position)" y2="@Invariant(tick.Position)"></line>
                         }
                     </g>
-                    @if (!string.IsNullOrEmpty(_geometry.AreaPath))
+                    @if (Buckets is not null)
+                    {
+                        var width = Math.Min(64, 560d / Buckets.Count);
+                        @foreach (var sample in _geometry.Samples)
+                        {
+                            var bottom = _geometry.Scale.Project(0, 180);
+                            var sports = Buckets[sample.SourceIndex].Sports;
+                            @if (Metric == "active-days")
+                            {
+                                <rect x="@Invariant(sample.X - width / 2)" y="@Invariant(sample.Y)" width="@Invariant(width)"
+                                      height="@Invariant(bottom - sample.Y)" rx="3" fill="var(--green)" />
+                            }
+                            else
+                            {
+                                var sum = 0d;
+                                @foreach (var sport in sports)
+                                {
+                                    sum += Metric switch
+                                    {
+                                        "distance" => sport.DistanceMeters / 1000,
+                                        "moving" => sport.MovingSeconds / 3600,
+                                        "ascent" => sport.ElevationMeters,
+                                        _ => sport.Count
+                                    };
+                                    var y = _geometry.Scale.Project(sum, 180);
+                                    <rect class="sport-bar @sport.Sport.ToString().ToLowerInvariant()" x="@Invariant(sample.X - width / 2)"
+                                          y="@Invariant(y)" width="@Invariant(width)" height="@Invariant(Math.Max(0, bottom - y))" rx="@Invariant(Math.Min(3, width / 4))" />
+                                    bottom = y;
+                                }
+                            }
+                        }
+                    }
+                    else if (!string.IsNullOrEmpty(_geometry.AreaPath))
                     {
                         <path class="chart-area" d="@_geometry.AreaPath"></path>
                     }
-                    @if (_geometry.PointCount > 1)
+                    @if (Buckets is null && _geometry.PointCount > 1)
                     {
                         <polyline class="chart-line" points="@_geometry.Points"></polyline>
                     }
-                    else
+                    else if (Buckets is null)
                     {
                         var sample = _geometry.Samples[0];
                         <circle class="chart-single-point" cx="@Invariant(sample.X)" cy="@Invariant(sample.Y)" r="4"></circle>
@@ -44,11 +76,15 @@
                     {
                         <circle class="chart-sample" cx="@Invariant(sample.X)" cy="@Invariant(sample.Y)" r="0"
                                 data-axis="@Invariant(sample.SourceIndex)" data-value="@Invariant(sample.Value)"
+                                data-href="@(BucketUrl is not null && Buckets is not null ? BucketUrl(Buckets[sample.SourceIndex]) : null)"
                                 data-axis-label="@FormatAxis(sample.SourceIndex)"
                                 data-value-label="@FormatValue(sample.Value)"></circle>
                     }
                 </svg>
+                <input type="range" class="chart-inspector plot-input" min="0" max="@(_geometry.PointCount - 1)" value="0"
+                       aria-label="@($"{Title} sample")" aria-description="Use arrow keys to explore periods and Enter to open their activities." />
                 <output class="chart-tooltip" aria-hidden="true"></output>
+                <a class="chart-action" tabindex="-1">View activities</a>
             </div>
         </div>
         @if (HasLabels)
@@ -56,38 +92,20 @@
             <div class="chart-x-axis" aria-hidden="true">
                 @for (var index = 0; index < _axisTicks.Count; index++)
                 {
-                    <span class="chart-axis-value" data-axis-index="@index">@_axisTicks[index].Label</span>
+                    var tick = _axisTicks[index];
+                    <span class="chart-axis-value" data-axis-index="@index"
+                          data-bar-position="@(Buckets is null ? null : Invariant((tick.Value + .5) / Values.Count))">@tick.Label</span>
                 }
             </div>
         }
-        <details class="chart-accessible-values">
-            <summary>Inspect @AxisLabel.ToLowerInvariant() values</summary>
-            <p id="@_inspectorHelpId">Move the slider to step through each @AxisLabel.ToLowerInvariant(). The exact period and @ValueLabel.ToLowerInvariant() update below.</p>
-            <label>
-                <span>@Title sample</span>
-                <input class="chart-inspector" type="range" min="0" max="@(_geometry.Samples.Count - 1)" step="1"
-                       aria-describedby="@_inspectorHelpId" aria-valuetext="@SelectedValueText"
-                       @bind="_selectedIndex" @bind:event="oninput" />
-            </label>
-            <output class="chart-exact-output" aria-live="polite">
-                <span>Sample @(_selectedIndex + 1) of @_geometry.Samples.Count</span>
-                <strong>@SelectedValueText</strong>
-            </output>
-            <details>
-                <summary>View @Title data table</summary>
-                <div class="chart-data-table"><table><caption>@Title values</caption><thead><tr><th scope="col">@AxisLabel</th><th scope="col">@ValueLabel</th></tr></thead><tbody>
-                    @foreach (var sample in _geometry.Samples)
-                    {
-                        <tr><td>@FormatAxis(sample.SourceIndex)</td><td>@FormatValue(sample.Value)</td></tr>
-                    }
-                </tbody></table></div>
-            </details>
-        </details>
     }
 </div>
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public IReadOnlyList<ReportingBucket>? Buckets { get; set; }
+    [Parameter] public Func<ReportingBucket, string?>? BucketUrl { get; set; }
+    [Parameter] public string? Metric { get; set; }
     [Parameter] public string Unit { get; set; } = "";
     [Parameter] public IReadOnlyList<double?> Values { get; set; } = [];
     [Parameter] public IReadOnlyList<string> Labels { get; set; } = [];
@@ -96,16 +114,13 @@
     [Parameter] public string ValueLabel { get; set; } = "Distance";
     [Parameter] public Func<double, string>? ValueFormatter { get; set; }
     [Parameter] public bool IncludeZero { get; set; }
-    private readonly string _inspectorHelpId = $"spark-chart-help-{Guid.NewGuid():N}";
     private SparkChartGeometryResult _geometry = SparkChartGeometry.Build([]);
     private IReadOnlyList<ChartAxisTick> _axisTicks = [];
-    private int _selectedIndex;
 
     protected override void OnParametersSet()
     {
-        _geometry = SparkChartGeometry.Build(Values, IncludeZero);
+        _geometry = SparkChartGeometry.Build(Values, IncludeZero, Buckets is not null);
         _axisTicks = HasLabels ? ChartAxisLabels.BuildCategoryTicks(AxisLabels.Count == Values.Count ? AxisLabels : Labels) : [];
-        _selectedIndex = Math.Clamp(_selectedIndex, 0, Math.Max(_geometry.Samples.Count - 1, 0));
     }
 
     private bool HasLabels => Labels.Count == Values.Count && _geometry.PointCount > 0;
@@ -127,10 +142,6 @@
                 + $", from {FormatAxis(first.SourceIndex)} to {FormatAxis(last.SourceIndex)}";
         }
     }
-
-    private string SelectedValueText => _geometry.Samples.Count == 0
-        ? "No samples"
-        : $"{FormatAxis(_geometry.Samples[_selectedIndex].SourceIndex)}; value {FormatValue(_geometry.Samples[_selectedIndex].Value)}";
 
     private string FormatAxis(int sourceIndex) => HasLabels && sourceIndex >= 0 && sourceIndex < Labels.Count
         ? Labels[sourceIndex]

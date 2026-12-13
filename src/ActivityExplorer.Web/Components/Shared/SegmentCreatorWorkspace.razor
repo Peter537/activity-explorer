@@ -1,7 +1,13 @@
 <section class="panel segment-creator">
     <aside class="segment-creator-guide">
         <span class="eyebrow">Local segment creator</span>
-        <h2>Create a segment from this @SourceLabel</h2>
+        <div class="panel-heading">
+            <h2>Create a segment from this @SourceLabel</h2>
+            <PacePanel Title="Tips for accurate matching" Help="true">
+                <p>Choose clear landmarks or junctions. Very short segments are more sensitive to GPS noise.</p>
+                <p>Keep the @SourceLabel direction unless you intend to match travel the other way. Use the smallest tolerance that covers normal GPS variation.</p>
+            </PacePanel>
+        </div>
         <p>Choose the exact portion you want to match against your local activity history. The map, elevation profile, and measurements update together.</p>
         <ol>
             <li>Set the start and end by distance.</li>
@@ -12,16 +18,6 @@
         {
             <p>Select less than the full segment. Its history will also include matching passes outside this parent.</p>
         }
-        <details class="segment-creator-tips">
-            <summary>Tips for accurate matching</summary>
-            <ul>
-                <li>Use clear landmarks or junctions for recognizable endpoints.</li>
-                <li>Very short segments are more sensitive to GPS sampling and noise.</li>
-                <li>Keep the @SourceLabel direction unless you intend to match travel the other way.</li>
-                <li>Use the smallest tolerance that covers normal GPS variation.</li>
-            </ul>
-        </details>
-        <p class="muted compact-note">This creates an independent local segment. It is not connected to a proprietary segment catalog.</p>
     </aside>
     <div class="segment-creator-workspace">
         <StatusMessage Message="@ErrorMessage" IsError="true" />

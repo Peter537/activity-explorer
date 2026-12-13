@@ -4,6 +4,10 @@
 @inject IMapSettingsService MapSettings
 @using ActivityExplorer.Core.Domain
 
+@if (ShowDisclosure && !ForceBlank && _mode == MapPrivacyMode.Blank)
+{
+    <p class="offline-map-note"><PaceIcon Name="map" Size="16" /> Basemap off · Streets and place names are hidden. <a href="/settings#map-privacy">Map privacy</a></p>
+}
 @if (Editable)
 {
     <p id="@($"{_id}-instructions")" class="map-keyboard-help">Pan or zoom the map with its keyboard controls, then use Add point at map center. Undo and Clear are also keyboard-operable.</p>

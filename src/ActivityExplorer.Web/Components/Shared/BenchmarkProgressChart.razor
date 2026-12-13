@@ -1,7 +1,13 @@
 <section class="benchmark-owner-series" data-owner="@Series.OwnerId">
-    <h2>@Series.OwnerName</h2>
+    <div class="panel-heading">
+        <h2>@Series.OwnerName</h2>
+        <div class="view-switch" role="group" aria-label="Attempt display">
+            <button type="button" aria-pressed="@(!_table ? "true" : "false")" @onclick="() => _table = false">Chart</button>
+            <button type="button" aria-pressed="@(_table ? "true" : "false")" @onclick="() => _table = true">Table</button>
+        </div>
+    </div>
     <p class="muted">@Series.Points.Count.ToString("N0") qualifying activities · @Series.TimeZoneId</p>
-    <div class="chart-panel spark-chart benchmark-progress-chart">
+    <div hidden="@_table" class="chart-panel spark-chart benchmark-progress-chart">
         <div class="chart-heading"><strong>Best attempt per activity</strong><span>@BenchmarkProgressGeometry.Unit(Benchmark)</span></div>
         <p class="progress-legend"><span class="attempt-key">Points: activity attempts</span><span class="best-key">Line: best so far in this period</span></p>
         <div class="chart-plot-layout">
@@ -13,7 +19,7 @@
             </div>
             <div class="chart-canvas">
                 <svg class="chart-plot" viewBox="0 0 800 180" preserveAspectRatio="none" role="img"
-                     aria-label="@($"{Series.OwnerName}, {Benchmark.Key}: {Series.Points.Count:N0} activity attempts and best so far within the selected period. Use the attempt slider or chronological table for exact results.")">
+                     aria-label="@($"{Series.OwnerName}, {Benchmark.Key}: {Series.Points.Count:N0} activity attempts and best so far within the selected period.")">
                     @foreach (var tick in _geometry.Scale.Ticks)
                     {
                         <line class="chart-gridline" x1="0" x2="800" y1="@Invariant(tick.Position)" y2="@Invariant(tick.Position)" aria-hidden="true"></line>
@@ -23,15 +29,18 @@
                     {
                         var sample = _geometry.Samples[index];
                         <circle class="chart-sample" cx="@Invariant(sample.X)" cy="@Invariant(sample.Y)" r="3.5"
-                                data-axis="@index" data-value="@Invariant(sample.Point.Attempt.Value)"
+                                data-href="@ActivityRangeUrl.ForAttempt(sample.Point.Attempt)" data-axis="@index" data-value="@Invariant(sample.Point.Attempt.Value)"
                                 data-axis-label="@LocalDate(sample.Point.Attempt.ActivityDate)"
-                                data-value-label="@Description(sample.Point)" aria-hidden="true"></circle>
+                                data-sample-name="@sample.Point.Attempt.ActivityTitle" data-value-label="@Description(sample.Point)" aria-hidden="true"></circle>
                     }
                     <rect class="chart-hit-area" x="0" y="0" width="800" height="180" fill="transparent"></rect>
                     <line class="chart-cursor" x1="0" x2="0" y1="0" y2="180"></line>
                     <circle class="chart-marker" cx="0" cy="0" r="4"></circle>
                 </svg>
+                <input class="chart-inspector plot-input" type="range" min="0" max="@(_geometry.Samples.Count - 1)" value="0"
+                       aria-label="@($"{Series.OwnerName} attempt")" aria-description="Use arrow keys to explore attempts and Enter to open the selected recording." />
                 <output class="chart-tooltip" aria-hidden="true"></output>
+                <a class="chart-action attempt-range-link" tabindex="-1">Open attempt</a>
             </div>
         </div>
         <div class="chart-x-axis" aria-hidden="true">
@@ -41,23 +50,8 @@
                 @if (Series.Points.Count > 1) { <span class="chart-axis-value">@Series.Points[^1].ReportingDate.ToString("dd MMM yyyy")</span> }
             }
         </div>
-        @if (_geometry.Samples.Count > 0)
-        {
-            <div class="chart-accessible-values">
-                <label><span>@Series.OwnerName attempt</span>
-                    <input class="chart-inspector" type="range" min="0" max="@(_geometry.Samples.Count - 1)" step="1"
-                           aria-valuetext="@SelectedText" @bind="_selectedIndex" @bind:event="oninput" />
-                </label>
-                <output class="chart-exact-output" aria-live="polite">
-                    <span>Attempt @(_selectedIndex + 1) of @Series.Points.Count</span>
-                    <strong>@SelectedText</strong>
-                    <a class="attempt-range-link" href="@ActivityRangeUrl.ForAttempt(Series.Points[_selectedIndex].Attempt)">@(Series.Points[_selectedIndex].Attempt.Range is null ? "Open selected activity" : "Inspect selected attempt")</a>
-                </output>
-            </div>
-        }
     </div>
-    <details class="history-details">
-        <summary>View chronological attempts</summary>
+    <div hidden="@(!_table)">
         <div class="history-table-wrap">
             <table class="history-table">
                 <caption>@Series.OwnerName · @Benchmark.Key · chronological attempts</caption>
@@ -76,7 +70,7 @@
                 </tbody>
             </table>
         </div>
-    </details>
+    </div>
 </section>
 
 @code {
@@ -84,17 +78,15 @@
     [Parameter, EditorRequired] public RecordHistorySeries Series { get; set; } = default!;
     private BenchmarkProgressGeometry _geometry = new([], ChartScaleBuilder.Build(0, 0), "");
     private TimeZoneInfo _zone = TimeZoneInfo.Utc;
-    private int _selectedIndex;
-    private string SelectedText => Series.Points.Count == 0 ? "No attempts" : $"{LocalDate(Series.Points[_selectedIndex].Attempt.ActivityDate)} · {Description(Series.Points[_selectedIndex])}";
+    private bool _table;
 
     protected override void OnParametersSet()
     {
         _geometry = BenchmarkProgressGeometry.Build(Benchmark, Series.Points);
         _zone = ReportingTimeZone.Resolve(Series.TimeZoneId);
-        _selectedIndex = Math.Clamp(_selectedIndex, 0, Math.Max(0, Series.Points.Count - 1));
     }
 
-    private string Description(RecordHistoryPoint point) => $"{point.Attempt.ActivityTitle}: {Value(point.Attempt.Value)}; best so far {Value(point.BestSoFar)}";
+    private string Description(RecordHistoryPoint point) => $"{Value(point.Attempt.Value)} · best so far {Value(point.BestSoFar)}";
     private string Value(double value) => RecordDisplay.Value(Benchmark.Sport, Benchmark.Kind, value);
     private string LocalDate(DateTimeOffset timestamp) => TimeZoneInfo.ConvertTime(timestamp, _zone).ToString("dd MMM yyyy HH:mm", CultureInfo.CurrentCulture);
     private static string Invariant(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);

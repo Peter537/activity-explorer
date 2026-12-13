@@ -47,63 +47,69 @@ window.activityCharts = (() => {
         return (viewBox?.x ?? 0) + fraction * (viewBox?.width || 800);
     }
 
-    function show(chart, cursorX, sample, showTooltip) {
-        if (!sample) return;
-        const cursor = chart.querySelector(".chart-cursor");
-        const marker = chart.querySelector(".chart-marker");
-        const tooltip = chart.querySelector(".chart-tooltip");
-        const sampleX = number(sample.getAttribute("cx"));
-        const sampleY = number(sample.getAttribute("cy"));
-        if (!cursor || !marker || !tooltip || sampleX === null || sampleY === null) return;
-
-        cursor.setAttribute("x1", String(cursorX));
-        cursor.setAttribute("x2", String(cursorX));
-        cursor.classList.add("visible");
-        marker.setAttribute("cx", String(sampleX));
-        marker.setAttribute("cy", String(sampleY));
-        marker.classList.add("visible");
-
-        if (!showTooltip) {
-            tooltip.classList.remove("visible");
-            return;
+    function setSample(chart, index, available) {
+        const sample = available[index];
+        const control = chart.querySelector(".chart-inspector");
+        if (!sample || !control) return;
+        const axis = [control.dataset.axisName, sample.dataset.axisLabel].filter(Boolean).join(" ");
+        control.value = String(index);
+        control.setAttribute("aria-valuetext",
+            [axis, `value ${sample.dataset.valueLabel}`, sample.dataset.sampleName, `${index + 1} of ${available.length}`].filter(Boolean).join(", "));
+        const action = chart.querySelector(".chart-action");
+        if (action) {
+            if (sample.dataset.href) action.setAttribute("href", sample.dataset.href);
+            else action.removeAttribute("href");
         }
-
-        const axisLabel = sample.dataset.axisLabel || "";
-        const valueLabel = sample.dataset.valueLabel || "";
-        tooltip.textContent = axisLabel && valueLabel
-            ? axisLabel + " | " + valueLabel
-            : axisLabel || valueLabel;
-        tooltip.classList.add("visible");
     }
 
-    function clearChart(chart) {
-        chart.querySelector(".chart-cursor")?.classList.remove("visible");
-        chart.querySelector(".chart-marker")?.classList.remove("visible");
-        chart.querySelector(".chart-tooltip")?.classList.remove("visible");
+    function reset(root) {
+        clear(root);
+        for (const chart of chartRoots(root)) {
+            setSample(chart, 0, samples(chart));
+        }
+        // Category labels share the same center coordinate as the corresponding bars.
+        for (const tick of root.querySelectorAll("[data-bar-position]")) {
+            tick.style.setProperty("--bar-position", Number(tick.dataset.barPosition) * 100 + "%");
+        }
+    }
+
+    function show(root, source, available, sample, interactive) {
+        if (!sample) return;
+        const cursorX = sample.getAttribute("cx");
+        const axis = Number(sample.dataset.axis);
+        for (const chart of chartRoots(root)) {
+            const points = chart === source ? available : samples(chart);
+            const point = chart === source ? sample : nearestByAxis(points, axis);
+            if (!point) continue;
+            setSample(chart, points.indexOf(point), points);
+            const cursor = chart.querySelector(".chart-cursor");
+            const marker = chart.querySelector(".chart-marker");
+            const tooltip = chart.querySelector(".chart-tooltip");
+            cursor.setAttribute("x1", cursorX);
+            cursor.setAttribute("x2", cursorX);
+            cursor.classList.add("visible");
+            marker.setAttribute("cx", point.getAttribute("cx"));
+            marker.setAttribute("cy", point.getAttribute("cy"));
+            marker.classList.add("visible");
+            const label = point.dataset.axisLabel + " · " + point.dataset.valueLabel;
+            const name = point.dataset.sampleName;
+            if (tooltip.textContent !== label + (name || "")) {
+                tooltip.textContent = label;
+                if (name) {
+                    const title = document.createElement("span");
+                    title.className = "chart-sample-title";
+                    title.textContent = name;
+                    tooltip.append(title);
+                }
+            }
+            tooltip.classList.add("visible");
+            chart.querySelector(".chart-action")?.classList.toggle("visible", interactive && !!point.dataset.href);
+        }
     }
 
     function clear(root) {
-        chartRoots(root).forEach(clearChart);
-    }
-
-    function showInspector(root, inspector) {
-        const chart = inspector.closest(".time-series-chart, .spark-chart");
-        if (!chart || !root.contains(chart)) return;
-        const available = samples(chart);
-        const index = Math.max(0, Math.min(available.length - 1, Number(inspector.value) || 0));
-        const sample = available[index];
-        const x = sample ? number(sample.getAttribute("cx")) : null;
-        clear(root);
-        if (sample && x !== null) show(chart, x, sample, false);
-    }
-
-    function restoreFocusedInspector(root) {
-        const active = document.activeElement;
-        if (active?.matches?.(".chart-inspector") && root.contains(active)) {
-            showInspector(root, active);
-            return true;
-        }
-        return false;
+        root.querySelectorAll(".chart-cursor.visible, .chart-marker.visible, .chart-tooltip.visible, .chart-action.visible")
+            .forEach(element => element.classList.remove("visible"));
     }
 
     function bind(root) {
@@ -111,87 +117,68 @@ window.activityCharts = (() => {
         const plots = Array.from(root.querySelectorAll(".chart-plot"));
         if (!plots.some(plot => plot.closest(".time-series-chart, .spark-chart")?.querySelector(".chart-sample"))) return;
 
-        const synchronized = root.classList.contains("synchronized-charts");
-        const onPointerMove = event => {
-            if (event.target.closest?.(".range-selecting")) return;
+        reset(root);
+        const controller = new AbortController();
+        const signal = controller.signal;
+        const inspect = input => {
+            const chart = input.closest(".chart-panel");
+            const points = samples(chart);
+            show(root, chart, points, points[Number(input.value)], true);
+        };
+        const focused = () => root.contains(document.activeElement) && document.activeElement.matches(".chart-inspector");
+        let touch = false;
+        const point = event => {
             const svg = event.target.closest?.(".chart-plot");
-            if (!svg || !root.contains(svg)) return;
-            const sourceChart = svg.closest(".time-series-chart, .spark-chart");
-            if (!sourceChart) return;
-            const sourceSample = nearestByX(samples(sourceChart), pointerCoordinate(svg, event));
-            if (!sourceSample) return;
-            const sourceAxis = number(sourceSample.dataset.axis);
-            const cursorX = number(sourceSample.getAttribute("cx"));
-            if (sourceAxis === null || cursorX === null) return;
-
-            clear(root);
-            if (!synchronized) {
-                show(sourceChart, cursorX, sourceSample, true);
-                return;
-            }
-
-            chartRoots(root).forEach(chart => {
-                const sample = nearestByAxis(samples(chart), sourceAxis);
-                if (sample) show(chart, cursorX, sample, true);
-            });
+            if (!svg || svg.closest(".range-selecting")) return;
+            const chart = svg.closest(".chart-panel");
+            const points = samples(chart);
+            touch = event.pointerType === "touch";
+            show(root, chart, points, nearestByX(points, pointerCoordinate(svg, event)), touch);
         };
-
-        const onPointerOut = event => {
-            // Touch emits out/leave when the finger lifts; keep a benchmark tap readable.
-            if (event.pointerType === "touch" && root.classList.contains("benchmark-progress-chart")) return;
+        const leave = event => {
+            if (event.pointerType === "touch") return;
+            if (event.relatedTarget?.closest?.(".chart-plot") && root.contains(event.relatedTarget)) return;
+            if (focused()) inspect(document.activeElement);
+            else clear(root);
+        };
+        root.addEventListener("pointermove", point, { signal });
+        root.addEventListener("pointerdown", point, { signal });
+        root.addEventListener("pointerout", event => {
+            if (event.target.closest?.(".chart-plot")) leave(event);
+        }, { signal });
+        root.addEventListener("pointerleave", leave, { signal });
+        root.addEventListener("click", event => {
+            // A tap pins the reading. The touch target in the plot opens the selected recording or period.
             const svg = event.target.closest?.(".chart-plot");
-            if (!svg || !root.contains(svg)) return;
-            const nextPlot = event.relatedTarget?.closest?.(".chart-plot");
-            if (nextPlot && root.contains(nextPlot)) return;
-            clear(root);
-            restoreFocusedInspector(root);
-        };
-
-        const onPointerLeave = event => {
-            if (event.pointerType === "touch" && root.classList.contains("benchmark-progress-chart")) return;
-            clear(root);
-            restoreFocusedInspector(root);
-        };
-
+            if (!svg || touch || event.pointerType === "touch") return;
+            const link = svg.parentElement.querySelector(".chart-action[href]");
+            if (link) link.click();
+        }, { signal });
         const onInspector = event => {
-            if (event.target.matches?.(".chart-inspector")) showInspector(root, event.target);
+            if (event.target.matches?.(".chart-inspector")) inspect(event.target);
         };
-
-        const onFocusOut = event => {
+        root.addEventListener("input", onInspector, { signal });
+        root.addEventListener("focusin", onInspector, { signal });
+        root.addEventListener("focusout", event => {
+            if (event.target.matches?.(".chart-inspector") && !event.relatedTarget?.matches?.(".chart-action")) clear(root);
+        }, { signal });
+        root.addEventListener("keydown", event => {
             if (!event.target.matches?.(".chart-inspector")) return;
-            clear(root);
-        };
-
-        const onKeyDown = event => {
-            if (event.key === "Escape" && event.target.matches?.(".chart-inspector")) event.target.blur();
-        };
-
-        root.addEventListener("pointermove", onPointerMove);
-        root.addEventListener("pointerdown", onPointerMove);
-        root.addEventListener("pointerout", onPointerOut);
-        root.addEventListener("pointerleave", onPointerLeave);
-        root.addEventListener("input", onInspector);
-        root.addEventListener("focusin", onInspector);
-        root.addEventListener("focusout", onFocusOut);
-        root.addEventListener("keydown", onKeyDown);
+            if (event.key === "Escape") clear(root);
+            if (event.key === "Enter") {
+                event.preventDefault();
+                event.target.parentElement.querySelector(".chart-action[href]")?.click();
+            }
+        }, { signal });
+        document.addEventListener("pointerdown", event => {
+            if (touch && !root.contains(event.target)) clear(root);
+        }, { signal });
         root.dataset.chartsBound = "true";
-        bindings.set(root, {
-            onPointerMove, onPointerOut, onPointerLeave, onInspector, onFocusOut, onKeyDown
-        });
+        bindings.set(root, controller);
     }
 
     function unbind(root) {
-        const binding = bindings.get(root);
-        if (!binding) return;
-        root.removeEventListener("pointermove", binding.onPointerMove);
-        root.removeEventListener("pointerdown", binding.onPointerMove);
-        root.removeEventListener("pointerout", binding.onPointerOut);
-        root.removeEventListener("pointerleave", binding.onPointerLeave);
-        root.removeEventListener("input", binding.onInspector);
-        root.removeEventListener("focusin", binding.onInspector);
-        root.removeEventListener("focusout", binding.onFocusOut);
-        root.removeEventListener("keydown", binding.onKeyDown);
-        clear(root);
+        bindings.get(root)?.abort();
         delete root.dataset.chartsBound;
         bindings.delete(root);
     }
@@ -229,7 +216,7 @@ window.activityCharts = (() => {
                 rootsToClear.add(root);
         });
 
-        rootsToClear.forEach(clear);
+        rootsToClear.forEach(reset);
         if (structureChanged) bindAll();
     });
     observer.observe(document.body, {
@@ -241,6 +228,8 @@ window.activityCharts = (() => {
             "data-axis",
             "data-value",
             "data-axis-label",
+            "data-href",
+            "data-sample-name",
             "data-value-label"
         ]
     });

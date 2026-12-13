@@ -8,8 +8,17 @@
 @inject ILogger<Home> Logger
 @inject IActivityOrganizationService Organization
 
-<PageTitle>Dashboard - Activity Explorer</PageTitle>
-<PageHeader Title="Dashboard"><Actions>@if (_error is null && _dateError is null) { <a class="button" href="@CalendarUrl">Training calendar</a> }</Actions></PageHeader>
+<PageTitle>Overview - Activity Explorer</PageTitle>
+<div class="overview-heading">
+    <h1>Overview</h1>
+<form class="progress-filters" aria-label="Dashboard filters" @onsubmit="Apply" @onsubmit:preventDefault>
+    <label><span>Sport</span><select @bind="_sport" @bind:after="FiltersChanged"><option value="">All sports</option>@foreach (var sport in Format.Sports) { <option value="@sport.ToString().ToLowerInvariant()">@sport</option> }</select></label>
+    <ReportingDateFilter Value="_dates" Periods="_previewPeriods" Error="@_dateError" Changed="FiltersChanged" />
+    <label><span>Compare with</span><select @bind="_comparison" @bind:after="FiltersChanged"><option value="prior-year">Prior-year dates</option><option value="previous-period">Previous period</option></select></label>
+    <button class="button primary" type="submit" disabled="@(_dateError is not null)">Apply filters</button>
+    <button class="button" type="button" @onclick="Refresh" disabled="@(_dirty || _loading)" aria-label="Refresh dashboard" title="Refresh dashboard"><PaceIcon Name="refresh" /></button>
+</form>
+</div>
 @if (ProfileState.SelectedOwnerId is { } searchOwner)
 {
     <SavedSearches @key="searchOwner" OwnerId="searchOwner" Tags="_searchTags" OpenOnly="true" Disabled="_loading" OnOpen="OpenDashboardSearch" />
@@ -23,13 +32,6 @@
     }
     <button class="button" @onclick="ClearDashboardSearch">Remove activity search</button>
 }
-<form class="filter-bar progress-filters" aria-label="Dashboard filters" @onsubmit="Apply" @onsubmit:preventDefault>
-    <label><span>Sport</span><select @bind="_sport" @bind:after="FiltersChanged"><option value="">All sports</option>@foreach (var sport in Format.Sports) { <option value="@sport.ToString().ToLowerInvariant()">@sport</option> }</select></label>
-    <ReportingDateFilter Value="_dates" Periods="_previewPeriods" Error="@_dateError" Changed="FiltersChanged" />
-    <label><span>Compare with</span><select @bind="_comparison" @bind:after="FiltersChanged"><option value="prior-year">Prior-year dates</option><option value="previous-period">Previous period</option></select></label>
-    <button class="button primary" type="submit" disabled="@(_dateError is not null)">Apply filters</button>
-    <button class="button" type="button" @onclick="Refresh" disabled="@(_dirty || _loading)">Refresh dashboard</button>
-</form>
 @if (_dirty) { <p class="notice" role="status">Apply filters to update these results.</p> }
 @if (_error is not null) { <section class="notice error" role="alert"><p>@_error</p><button class="button" @onclick="LoadAsync" disabled="@_dirty">Try again</button>@if (_appliedCriteria is null && (!SearchTagOwner.HasValue || SearchTagOwner == ProfileState.SelectedOwnerId)) { <button class="button" @onclick="ClearDashboardSearch">Clear activity search</button> }</section> }
 @if (_loading) { <div class="loading" role="status">Loading dashboard...</div> }
@@ -42,52 +44,114 @@
     <section class="metric-grid five progress-totals" aria-label="Period totals">
         @foreach (var metric in ProgressDisplay.Metrics)
         {
-            <MetricCard Label="@ProgressDisplay.Label(metric)" Value="@ProgressDisplay.FormatValue(metric, ProgressDisplay.Value(_summary.Totals, metric))" Hint="@ComparisonHint(metric)" />
+            var value = ProgressDisplay.Value(_summary.Totals, metric);
+            var prior = _summary.ComparisonTotals is { } comparison ? ProgressDisplay.Value(comparison, metric) : (double?)null;
+            <div class="metric-card">
+                <span class="metric-label"><PaceIcon Name="@MetricIcon(metric)" Size="17" />@ProgressDisplay.Label(metric)</span>
+                <strong>@ProgressDisplay.FormatValue(metric, value)</strong>
+                @if (prior.HasValue)
+                {
+                    var delta = ReportingProgress.PercentageChange(value, prior.Value);
+                    <small title="@ComparisonHint(metric)">
+                        <span class="visually-hidden">@ComparisonHint(metric)</span>
+                        <span aria-hidden="true" class="@(delta > 0 ? "gain" : delta < 0 ? "loss" : "")">@DeltaLabel(delta)</span>
+                        @if (value != prior.Value) { <span aria-hidden="true"> · @ProgressDisplay.Change(metric, value - prior.Value)</span> }
+                        @if (delta.HasValue) { <span aria-hidden="true"> vs @ProgressDisplay.FormatValue(metric, prior.Value)</span> }
+                    </small>
+                }
+            </div>
         }
     </section>
     <div class="comparison-context">
+        <a href="@CalendarUrl"><PaceIcon Name="calendar" Size="16" /> Training calendar</a>
+        <div>
         @if (_summary.ComparisonTotals is not null)
         {
             <p><strong>Selected:</strong> @Ranges(_summary.Periods) · <strong>Compared with:</strong> @Ranges(_summary.ComparisonPeriods)</p>
             @if (_summary.Periods.Select(x => (x.From, x.To)).Distinct().Count() > 1 || _summary.ComparisonPeriods.Select(x => (x.From, x.To)).Distinct().Count() > 1)
             {
-                <details><summary>Comparison dates by profile</summary><ul>@foreach (var period in _summary.Periods)
+                <ul class="profile-dates">@foreach (var period in _summary.Periods)
                 {
                     var comparison = _summary.ComparisonPeriods.Single(x => x.OwnerId == period.OwnerId);
                     <li><strong>@period.OwnerName:</strong> @Range(period.From, period.To) compared with @Range(comparison.From, comparison.To) · @period.TimeZoneId</li>
-                }</ul></details>
+                }</ul>
             }
         }
         else { <p>@_summary.ComparisonUnavailableReason</p> }
-        <p>Active days counts dates with any matching activity. Each profile uses its reporting timezone; shared dates count once in All profiles.</p>
+        </div>
     </div>
     @if (_summary.HasAnyActivities && _summary.Totals.ActivityCount == 0)
     {
         <section class="notice"><h2>No activities in this period</h2><p>Choose a different sport or period, or <a href="@AllTimeUrl">view all time</a>.</p></section>
     }
+    <div class="overview-grid">
     <section class="panel progress-trend" aria-label="Training trend">
-        <div class="panel-heading"><h2>Training trend</h2><div class="trend-controls">
-            <label><span>Trend grouping</span><select @bind="_grouping" @bind:after="ChangeTrend" disabled="@_dirty"><option value="monthly">Monthly</option><option value="weekly">Weekly</option></select></label>
+        <div class="panel-heading"><h2>@TrendTitle training</h2><div class="trend-controls">
+            <label><span>Trend grouping</span><select @bind="_grouping" @bind:after="ChangeTrend" disabled="@_dirty">@if (_summary.DailyTrend.Count > 0) { <option value="daily">Daily</option> }<option value="monthly">Monthly</option><option value="weekly">Weekly</option></select></label>
             <label><span>Trend metric</span><select @bind="_metric" @bind:after="ChangeTrend" disabled="@_dirty">@foreach (var metric in ProgressDisplay.Metrics) { <option value="@metric">@ProgressDisplay.Label(metric)</option> }</select></label>
         </div></div>
         @if (_summary.Trend.Count == 0) { <p class="muted">No matching dates to chart.</p> }
         else
         {
-            <SparkChart @key="_metric + _grouping" Title="@($"{ProgressDisplay.Label(_metric)} by {(_grouping == "weekly" ? "week" : "month")}")"
+            @if (Trend.Any(bucket => !CanBrowse(bucket)))
+            {
+                <p class="muted">Dates differ by profile. Choose one profile to open activities for periods that only partly overlap.</p>
+            }
+            <SparkChart @key="_metric + _grouping" Title="@($"{ProgressDisplay.Label(_metric)} by {AxisLabel.ToLowerInvariant()}")"
+                        Buckets="Trend" Metric="@_metric" BucketUrl="BucketUrl"
                         Unit="@ProgressDisplay.Unit(_metric)" IncludeZero="true" Values="@TrendValues" Labels="@TrendLabels"
-                        AxisLabel="@(_grouping == "weekly" ? "Week" : "Month")" ValueLabel="@ProgressDisplay.Label(_metric)"
+                        AxisLabel="@AxisLabel" ValueLabel="@ProgressDisplay.Label(_metric)"
                         ValueFormatter="@TrendValue" AxisLabels="@TrendAxisLabels" />
         }
-    </section>
-    <section class="dashboard-grid">
-        <article class="panel">
-            <div class="panel-heading"><h2>By sport</h2><a href="@ActivitiesUrl">Browse this period</a></div>
-            @if (_summary.Sports.Count == 0) { <p class="muted">No matching activities.</p> }
+        @if (_metric != "active-days")
+        {
+            <div class="sport-key">
             @foreach (var sport in _summary.Sports.OrderBy(x => x.Sport))
             {
-                <div class="sport-row"><span class="sport-dot @sport.Sport.ToString().ToLowerInvariant()"></span><strong>@sport.Sport</strong><a href="@SportActivitiesUrl(sport.Sport)" aria-label="@($"Browse {sport.Sport} activities")">@sport.Count activities</a><span>@Format.Distance(sport.DistanceMeters)</span><span>@Format.Duration(sport.MovingSeconds)</span></div>
+                <a href="@FilterSportUrl(sport.Sport)" title="@($"Filter overview by {sport.Sport}")"><span class="sport-dot @sport.Sport.ToString().ToLowerInvariant()"></span>@sport.Sport</a>
             }
+            @if (LinkCriteria.Sport.HasValue) { <a href="@FilterSportUrl(null)">All sports</a> }
+            </div>
+        }
+    </section>
+    <CurrentGoals RefreshKey="_revision" />
+    <article class="panel progress-recent">
+        <div class="panel-heading"><h2>Recent activities</h2><a href="@ActivitiesUrl">Browse all <PaceIcon Name="next" Size="15" /></a></div>
+        @if (_summary.Recent.Count == 0) { <p class="muted">No matching activities.</p> }
+        <div class="activity-list">
+            @foreach (var activity in _summary.Recent)
+            {
+                <a class="activity-row" href="@($"/activities/{activity.Id}")">
+                    <span class="sport-icon @activity.Sport.ToString().ToLowerInvariant()"><PaceIcon Name="@activity.Sport.ToString()" Size="21" /></span>
+                    <span class="activity-title"><strong>@activity.Title</strong><small>@LocalDate(activity).ToString("d MMM") · @activity.Sport · @activity.OwnerName</small></span>
+                    <TrackThumbnail Points="@_summary.RecentTracks.GetValueOrDefault(activity.Id)" Sport="activity.Sport" />
+                    <strong>@Format.Distance(activity.DistanceMeters)</strong>
+                    <span>@Format.Duration(activity.MovingSeconds)</span>
+                    <PaceIcon Name="right" Size="15" />
+                </a>
+            }
+        </div>
+    </article>
+    <div class="overview-side">
+        <article class="panel sport-mix">
+            <div class="panel-heading"><h2>Distance by sport</h2></div>
+            @if (_summary.Sports.Count == 0) { <p class="muted">No matching activities.</p> }
+            @foreach (var sport in _summary.Sports.OrderByDescending(x => x.DistanceMeters))
+            {
+                <a class="sport-share @sport.Sport.ToString().ToLowerInvariant()" href="@SportActivitiesUrl(sport.Sport)" aria-label="@($"Browse {sport.Sport} activities")">
+                    <span><PaceIcon Name="@sport.Sport.ToString()" /> @sport.Sport</span><strong>@Format.Distance(sport.DistanceMeters)</strong>
+                    <progress aria-label="@($"{sport.Sport} distance")" max="@Math.Max(1, _summary.Totals.DistanceMeters).ToString(CultureInfo.InvariantCulture)" value="@sport.DistanceMeters.ToString(CultureInfo.InvariantCulture)"></progress>
+                    <small>@sport.Count @(sport.Count == 1 ? "activity" : "activities")</small><small>@Format.Duration(sport.MovingSeconds)</small>
+                </a>
+            }
+            <a href="@ActivitiesUrl">Browse this period <PaceIcon Name="next" Size="15" /></a>
         </article>
+        <article class="panel"><div class="panel-heading"><h2>Devices and gear in this period</h2></div>
+            @if (_summary.Devices.Count == 0 && _summary.Gear.Count == 0) { <p class="muted">Device and gear names appear when supplied by source files.</p> }
+            @foreach (var device in _summary.Devices) { <div class="compact-row"><strong>@device.Name</strong><a href="@DeviceActivitiesUrl(device)" aria-label="@($"Browse activities recorded with {device.Name}")">@device.Count activities</a><small>device</small></div> }
+            @foreach (var item in _summary.Gear) { <div class="compact-row"><strong>@item.Name</strong><a href="@GearActivitiesUrl(item)" aria-label="@(item.IsUnassigned ? "Browse activities with unassigned gear" : $"Browse activities using {item.Name}")">@item.Count activities</a><small>gear</small></div> }
+        </article>
+    </div>
         <article class="panel">
             <div class="panel-heading"><h2>Lifetime records</h2><a href="@RecordsUrl">View all records</a></div>
             @if (_summary.HighlightsPending) { <p class="muted" role="status">Some lifetime records are being recalculated.</p> }
@@ -97,22 +161,7 @@
                 <div class="record-row"><span><a href="@HistoryUrl(record)">@record.Sport · @record.Key progress</a><strong>@RecordDisplay.Value(record.Sport, record.Kind, record.Value)</strong>@if (!ProfileState.SelectedOwnerId.HasValue) { <small>@record.OwnerName</small> }</span><a href="@($"/activities/{record.ActivityId}")" aria-label="@($"Open {record.ActivityTitle}")">Activity →</a></div>
             }
         </article>
-    </section>
-    <CurrentGoals RefreshKey="_revision" />
-    <section class="dashboard-grid">
-        <article class="panel progress-recent">
-            <div class="panel-heading"><h2>Recent activities in this period</h2><a href="@ActivitiesUrl">Browse all</a></div>
-            <div class="activity-list">@foreach (var activity in _summary.Recent)
-            {
-                <a class="activity-row" href="@($"/activities/{activity.Id}")"><span class="sport-icon @activity.Sport.ToString().ToLowerInvariant()">@activity.Sport.ToString()[0]</span><span class="activity-title"><strong>@activity.Title</strong><small>@activity.OwnerName · @LocalDate(activity).ToString("d")</small></span><span><strong>@Format.Distance(activity.DistanceMeters)</strong><small>distance</small></span><span><strong>@Format.Duration(activity.MovingSeconds)</strong><small>moving</small></span></a>
-            }</div>
-        </article>
-        <article class="panel"><div class="panel-heading"><h2>Devices and gear in this period</h2></div>
-            @if (_summary.Devices.Count == 0 && _summary.Gear.Count == 0) { <p class="muted">Device and gear names appear when supplied by source files.</p> }
-            @foreach (var device in _summary.Devices) { <div class="compact-row"><strong>@device.Name</strong><a href="@DeviceActivitiesUrl(device)" aria-label="@($"Browse activities recorded with {device.Name}")">@device.Count activities</a><small>device</small></div> }
-            @foreach (var item in _summary.Gear) { <div class="compact-row"><strong>@item.Name</strong><a href="@GearActivitiesUrl(item)" aria-label="@(item.IsUnassigned ? "Browse activities with unassigned gear" : $"Browse activities using {item.Name}")">@item.Count activities</a><small>gear</small></div> }
-        </article>
-    </section>
+    </div>
 }
 
 @code {
@@ -137,7 +186,7 @@
         _sport = RecordDisplay.Parse<SportKind>(QuerySport)?.ToString().ToLowerInvariant() ?? "";
         _dates = AppliedDates;
         _comparison = QueryComparison == "previous-period" ? "previous-period" : "prior-year";
-        _grouping = QueryGrouping == "weekly" ? "weekly" : "monthly";
+        _grouping = QueryGrouping is "weekly" or "daily" ? QueryGrouping : "monthly";
         _metric = ProgressDisplay.Metrics.Contains(QueryMetric) ? QueryMetric! : "distance";
         _dirty = false;
         await LoadAsync();
@@ -177,9 +226,11 @@
             _appliedCriteria = criteria;
             var summary = await Activities.GetDashboardAsync(new DashboardQuery(ProfileState.SelectedOwnerId, RecordDisplay.Parse<SportKind>(_sport),
                 _dates.Selection, _comparison == "previous-period" ? PeriodComparison.PreviousPeriod : PeriodComparison.PriorYear,
-                _grouping == "weekly" ? TrendGranularity.Weekly : TrendGranularity.Monthly, Clock.GetUtcNow(), Criteria: criteria), cancellation.Token);
+                _grouping == "weekly" ? TrendGranularity.Weekly : TrendGranularity.Monthly, Clock.GetUtcNow(), Criteria: criteria, IncludeVisuals: true), cancellation.Token);
             if (_disposed || revision != _revision || cancellation.IsCancellationRequested) return;
             _summary = summary;
+            if (summary.DailyTrend.Count == 0 && _grouping == "daily") _grouping = "monthly";
+            if (QueryGrouping is null && summary.DailyTrend.Count is > 1 and <= 31) _grouping = "daily";
             _previewPeriods = summary.Periods;
             _dirty = false;
         }
@@ -200,7 +251,15 @@
         _dirty = true;
         ValidateDates();
     }
-    private Task Apply() => ValidateDates() ? NavigateOrLoad() : Task.CompletedTask;
+    private Task Apply()
+    {
+        if (!ValidateDates()) return Task.CompletedTask;
+        // A short range benefits from daily bars. Keep an explicitly chosen weekly or monthly grouping.
+        if (QueryGrouping is null && _previewPeriods.Count > 0 && _previewPeriods.All(period =>
+            period.From is { } from && period.To is { } to && to.DayNumber - from.DayNumber is > 0 and < 31))
+            _grouping = "daily";
+        return NavigateOrLoad();
+    }
     private Task Refresh() => LoadAsync();
     private Task ChangeTrend() => NavigateOrLoad();
     private async Task NavigateOrLoad()
@@ -264,9 +323,28 @@
     private DateTimeOffset LocalDate(ActivitySummary activity) => TimeZoneInfo.ConvertTime(activity.StartTime, ReportingTimeZone.Resolve(_summary!.Periods.Single(x => x.OwnerId == activity.OwnerId).TimeZoneId));
     private string? ComparisonHint(string metric) => _summary?.ComparisonTotals is { } comparison
         ? ProgressDisplay.Comparison(metric, ProgressDisplay.Value(_summary.Totals, metric), ProgressDisplay.Value(comparison, metric)) : null;
-    private double?[] TrendValues => _summary!.Trend.Select(x => (double?)ProgressDisplay.ChartValue(x.Totals, _metric)).ToArray();
-    private string[] TrendLabels => _summary!.Trend.Select(x => Range(x.Start, x.End)).ToArray();
-    private string[] TrendAxisLabels => _summary!.Trend.Select(x => _grouping == "weekly" ? x.Start.ToString("dd MMM", CultureInfo.CurrentCulture) : x.Start.ToString("MMM yyyy", CultureInfo.CurrentCulture)).ToArray();
+    private string TrendTitle => _grouping switch { "weekly" => "Weekly", "daily" => "Daily", _ => "Monthly" };
+    private string AxisLabel => _grouping switch { "weekly" => "Week", "daily" => "Day", _ => "Month" };
+    private IReadOnlyList<ReportingBucket> Trend => _grouping == "daily" ? _summary!.DailyTrend : _summary!.Trend;
+
+    private bool CanBrowse(ReportingBucket bucket) => ProgressDisplay.CoversBucket(bucket, _summary!.Periods);
+    private string? BucketUrl(ReportingBucket bucket) => !CanBrowse(bucket) ? null : ActivitySearchQuery.Build("/activities", LinkCriteria, ProfileState.SelectedOwnerId,
+        new Dictionary<string, string?> { ["from"] = ReportingDateInput.DateText(bucket.Start), ["to"] = ReportingDateInput.DateText(bucket.End) });
+
+    private string FilterSportUrl(SportKind? sport) => ActivitySearchQuery.Build("/", LinkCriteria with { Sport = sport },
+        ProfileState.SelectedOwnerId, DashboardFields(AppliedDates));
+
+    private static string MetricIcon(string metric) => metric switch
+    {
+        "distance" => "route", "moving" => "clock", "ascent" => "mountain", "active-days" => "calendar", _ => "pulse"
+    };
+    private static string DeltaLabel(double? delta) => delta switch
+    {
+        null => "No baseline", > 0 => $"↑ {delta:N1}%", < 0 => $"↓ {-delta:N1}%", _ => "Even"
+    };
+    private double?[] TrendValues => Trend.Select(x => (double?)ProgressDisplay.ChartValue(x.Totals, _metric)).ToArray();
+    private string[] TrendLabels => Trend.Select(x => Range(x.Start, x.End)).ToArray();
+    private string[] TrendAxisLabels => Trend.Select(x => _grouping != "monthly" ? x.Start.ToString("dd MMM", CultureInfo.CurrentCulture) : x.Start.ToString("MMM yyyy", CultureInfo.CurrentCulture)).ToArray();
     private string TrendValue(double value) => ProgressDisplay.FormatValue(_metric, _metric == "distance" ? value * 1000 : _metric == "moving" ? value * 3600 : value);
     private static string Range(DateOnly? from, DateOnly? to) => (from, to) switch
     {

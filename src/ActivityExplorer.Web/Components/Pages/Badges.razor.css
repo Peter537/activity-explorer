@@ -24,9 +24,6 @@ a[aria-disabled="true"] { pointer-events: none; opacity: .4; }
 .badge-filters label { flex: 1 1 135px; }
 .badge-filters .badge-search { flex: 2 1 180px; }
 .badge-filters > a { padding-bottom: 10px; font-size: 13px; }
-.badge-help { margin: 0 0 24px; font-size: 14px; }
-.badge-help summary { cursor: pointer; color: var(--green); padding: 8px 0; }
-.badge-help p { max-width: 850px; }
 .badge-results-heading { display: flex; align-items: baseline; gap: 16px; justify-content: space-between; margin: 22px 0 16px; }
 .badge-results-heading h2 { margin: 0; }
 .badge-results-heading > span { color: var(--muted); font-size: 13px; }
@@ -61,8 +58,6 @@ a[aria-disabled="true"] { pointer-events: none; opacity: .4; }
 .badge-evidence a { overflow-wrap: anywhere; }
 .badge-evidence time { white-space: nowrap; color: var(--muted); font-size: 13px; }
 .edition-year { border-top: 1px solid var(--line); }
-.edition-year summary { cursor: pointer; padding: 16px 0; font-weight: 650; }
-.edition-year summary span { color: var(--muted); font-size: 12px; font-weight: 400; margin-left: 12px; }
 .edition-list a { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #edf0ed; }
 .edition-list a > span:first-child { overflow-wrap: anywhere; }
 .edition-list small { display: block; color: var(--muted); }
@@ -88,3 +83,10 @@ a[aria-disabled="true"] { pointer-events: none; opacity: .4; }
     .edition-list a { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .badge-card { transition: none; } }
+.badge-level { color: var(--green-dark); background: #e1f3e8; border: 1px solid #cfe7da; border-radius: var(--radius); }
+.badge-level .muted { color: #405f53; }
+.badge-level progress::-webkit-progress-value { background: var(--green); }
+.badge-level progress::-webkit-progress-bar { background: white; }
+.badge-level progress::-moz-progress-bar { background: var(--green); }
+.badge-level strong { letter-spacing: -.02em; }
+.badge-tabs a { border-radius: 20px; }

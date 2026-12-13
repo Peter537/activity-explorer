@@ -43,27 +43,27 @@ public sealed partial class BrowserRegressionTests
             await filters.GetByRole(AriaRole.Group, new() { Name = "Exclude tags", Exact = true })
                 .GetByRole(AriaRole.Checkbox, new() { Name = "Commute", Exact = true }).CheckAsync();
             await filters.GetByRole(AriaRole.Combobox, new() { Name = "Tag presence", Exact = true }).SelectOptionAsync("tagged");
-            var secondary = filters.Locator("details.more-filters");
-            if (!await secondary.EvaluateAsync<bool>("element => element.open")) await secondary.Locator("summary").ClickAsync();
-            await filters.GetByRole(AriaRole.Combobox, new() { Name = "Power", Exact = true }).SelectOptionAsync("yes");
-            await filters.GetByLabel("Device", new() { Exact = true }).FillAsync("Fictional Edge");
-            await filters.GetByRole(AriaRole.Checkbox, new() { Name = "Exact device name", Exact = true }).CheckAsync();
-            await filters.GetByRole(AriaRole.Combobox, new() { Name = "Text matching", Exact = true }).SelectOptionAsync("words");
-            var gear = filters.GetByRole(AriaRole.Combobox, new() { Name = "Gear", Exact = true });
+            var secondary = page.Locator(".more-filters");
+            await secondary.Locator(".panel-trigger").ClickAsync();
+            await secondary.GetByRole(AriaRole.Combobox, new() { Name = "Power", Exact = true }).SelectOptionAsync("yes");
+            await secondary.GetByLabel("Device", new() { Exact = true }).FillAsync("Fictional Edge");
+            await secondary.GetByRole(AriaRole.Checkbox, new() { Name = "Exact device name", Exact = true }).CheckAsync();
+            await secondary.GetByRole(AriaRole.Combobox, new() { Name = "Text matching", Exact = true }).SelectOptionAsync("words");
+            var gear = secondary.GetByRole(AriaRole.Combobox, new() { Name = "Gear", Exact = true });
             await Assertions.Expect(gear.GetByRole(AriaRole.Option, new() { NameRegex = new Regex("^Road bike$", RegexOptions.IgnoreCase) })).ToHaveCountAsync(1);
             var gearValues = await gear.Locator("option").EvaluateAllAsync<string[]>("options => options.map(option => option.value)");
             await gear.SelectOptionAsync(gearValues.Single(value => value.Equals("Road bike", StringComparison.OrdinalIgnoreCase)));
-            await filters.GetByRole(AriaRole.Combobox, new() { Name = "Environment", Exact = true }).SelectOptionAsync("no");
+            await secondary.GetByRole(AriaRole.Combobox, new() { Name = "Environment", Exact = true }).SelectOptionAsync("no");
             foreach (var (label, value) in new[]
             {
                 ("Min distance (km)", "10"), ("Max distance (km)", "40"),
                 ("Min moving time (min)", "30"), ("Max moving time (min)", "60"),
                 ("Min ascent (m)", "100"), ("Max ascent (m)", "200")
-            }) await filters.GetByLabel(label, new() { Exact = true }).FillAsync(value);
-            await filters.GetByRole(AriaRole.Button, new() { Name = "Apply filters", Exact = true }).ClickAsync();
+            }) await secondary.GetByLabel(label, new() { Exact = true }).FillAsync(value);
+            await secondary.GetByRole(AriaRole.Button, new() { Name = "Apply filters", Exact = true }).ClickAsync();
             await AssertReportingTotalsAsync(page, "30", $"{765d:N1} km", "22:45:00", $"{3465d:N0} m");
             var saved = page.Locator(".saved-searches");
-            await saved.Locator("summary").ClickAsync();
+            await saved.Locator(".panel-trigger").ClickAsync();
             await saved.GetByLabel("Search name", new() { Exact = true }).FillAsync("Complete TODO acceptance search");
             await saved.GetByRole(AriaRole.Button, new() { Name = "Save new search", Exact = true }).ClickAsync();
             await Assertions.Expect(saved.GetByRole(AriaRole.Status)).ToContainTextAsync("Saved search.");
@@ -73,7 +73,7 @@ public sealed partial class BrowserRegressionTests
             await page.GetByRole(AriaRole.Button, new() { Name = "Switch to Search East", Exact = true }).ClickAsync();
             await AssertReportingTotalsAsync(page, "30", $"{765d:N1} km", "22:45:00", $"{3465d:N0} m");
             await page.GetByRole(AriaRole.Button, new() { Name = "Reset", Exact = true }).ClickAsync();
-            if (!await saved.EvaluateAsync<bool>("element => element.open")) await saved.Locator("summary").ClickAsync();
+            await saved.Locator(".panel-trigger").ClickAsync();
             await saved.GetByRole(AriaRole.Combobox, new() { Name = "Saved search", Exact = true }).SelectOptionAsync(savedId);
             await saved.GetByRole(AriaRole.Button, new() { Name = "Open search", Exact = true }).ClickAsync();
             await AssertReportingTotalsAsync(page, "30", $"{765d:N1} km", "22:45:00", $"{3465d:N0} m");
@@ -102,12 +102,11 @@ public sealed partial class BrowserRegressionTests
 
             await page.GetByRole(AriaRole.Link, new() { Name = "Imports", Exact = true }).ClickAsync();
             await SelectTodoJourneyProfileAsync(page, finding.ImportOwner);
-            var history = page.Locator("details.import-history");
-            if (!await history.EvaluateAsync<bool>("element => element.open")) await history.Locator("summary").First.ClickAsync();
+            var history = page.Locator("section.import-history");
             await history.GetByLabel("Search imports", new() { Exact = true }).FillAsync("Archive target 01");
             await history.GetByRole(AriaRole.Button, new() { Name = "Apply history filters", Exact = true }).ClickAsync();
             await Assertions.Expect(history.Locator(".import-entry")).ToHaveCountAsync(1);
-            await history.GetByRole(AriaRole.Link, new() { Name = "View linked activities", Exact = true }).ClickAsync();
+            await history.GetByRole(AriaRole.Link, new() { Name = "2 activities from Archive target 01", Exact = true }).ClickAsync();
             await Assertions.Expect(page.Locator(".activity-totals dd").First).ToHaveTextAsync("2");
             Assert.Equal(finding.LinkedActivities.Order(), (await OrganizationVisibleIdsAsync(page)).Order());
             Assert.Contains($"importBatch={finding.LinkedBatch}", page.Url, StringComparison.Ordinal);
@@ -140,7 +139,7 @@ public sealed partial class BrowserRegressionTests
             await page.GetByRole(AriaRole.Link, new() { Name = "Back to Records", Exact = true }).ClickAsync();
             await Assertions.Expect(page).ToHaveURLAsync(recordUrl);
             await AssertPeriodRecordActivityAsync(page, RecordKind.DistanceEffort, "5 km", records.PeriodWinner);
-            var captures = Path.Combine(FindRepositoryRoot(), "artifacts", "todo-journey");
+            var captures = Path.Combine(CaptureRoot(FindRepositoryRoot()), "todo-journey");
             Directory.CreateDirectory(captures);
             await page.ScreenshotAsync(new() { Path = Path.Combine(captures, "complete.png"), FullPage = true });
             Assert.Empty(errors);

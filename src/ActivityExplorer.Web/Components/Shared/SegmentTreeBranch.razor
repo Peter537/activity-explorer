@@ -29,15 +29,17 @@
     </div>
     @if (children.Length > 0)
     {
-        <details class="segment-branch-children" open="@SearchActive">
-            <summary>@children.Length sub-segment@(children.Length == 1 ? "" : "s")<span class="visually-hidden"> in @segment.Name</span></summary>
-            <ul>
+        <div class="segment-branch-children">
+            <button type="button" class="button branch-toggle" aria-expanded="@(_expanded ? "true" : "false")" aria-controls="@_id" @onclick="() => _expanded = !_expanded">
+                <PaceIcon Name="layers" /> @(_expanded ? "Hide" : "Show") @children.Length sub-segment@(children.Length == 1 ? "" : "s")<span class="visually-hidden"> in @segment.Name</span>
+            </button>
+            <ul id="@_id" hidden="@(!_expanded)">
                 @foreach (var childId in children)
                 {
                     <SegmentTreeBranch @key="childId" SegmentId="childId" Segments="Segments" Children="Children" ParentCounts="ParentCounts" SearchActive="SearchActive" MatchingIds="MatchingIds" />
                 }
             </ul>
-        </details>
+        </div>
     }
 </li>
 
@@ -48,6 +50,10 @@
     [Parameter, EditorRequired] public IReadOnlyDictionary<Guid, int> ParentCounts { get; set; } = new Dictionary<Guid, int>();
     [Parameter] public bool SearchActive { get; set; }
     [Parameter] public IReadOnlySet<Guid> MatchingIds { get; set; } = new HashSet<Guid>();
+
+    private readonly string _id = $"children-{Guid.NewGuid():N}";
+    private bool _expanded;
+    protected override void OnInitialized() => _expanded = SearchActive;
 
     private static string SourceLabel(SegmentSummary segment) => segment.SourceKind switch
     {

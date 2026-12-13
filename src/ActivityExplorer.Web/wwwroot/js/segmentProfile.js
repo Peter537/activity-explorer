@@ -22,7 +22,7 @@ window.segmentProfile = (() => {
             : new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(elevation) + " m elevation";
         const gradeText = grade === null
             ? "local grade unavailable"
-            : new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(grade) + "% local grade";
+            : "local grade " + new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(grade) + "%";
         return formatDistance(distance) + " | " + elevationText + " | " + gradeText;
     }
 
@@ -46,7 +46,7 @@ window.segmentProfile = (() => {
         const samples = () => Array.from(root.querySelectorAll("[data-profile-sample]"));
         if (!svg || !cursor || !tooltip || !inspector) return;
 
-        const show = (sample, showTooltip) => {
+        const show = sample => {
             if (!sample) return;
             const x = number(sample.getAttribute("cx")) ?? 0;
             cursor.setAttribute("x1", String(x));
@@ -54,10 +54,8 @@ window.segmentProfile = (() => {
             cursor.classList.add("visible");
             const sourceIndex = number(sample.dataset.sourceIndex);
             dispatch(group, sourceIndex === null ? null : Math.round(sourceIndex));
-            if (!showTooltip) {
-                tooltip.classList.remove("visible");
-                return;
-            }
+            inspector.value = String(samples().indexOf(sample));
+            inspector.setAttribute("aria-valuetext", formatSample(sample));
             tooltip.textContent = formatSample(sample);
             tooltip.classList.add("visible");
         };
@@ -83,17 +81,23 @@ window.segmentProfile = (() => {
             });
         };
 
-        const onPointerMove = event => show(nearest(event), true);
-        const onPointerLeave = () => {
-            if (document.activeElement !== inspector) clear();
+        const onPointerMove = event => show(nearest(event));
+        const onPointerLeave = event => {
+            if (event.pointerType !== "touch" && document.activeElement !== inspector) clear();
         };
-        const onInspector = () => show(samples()[Number(inspector.value)], false);
-        const onInspectorFocus = () => show(samples()[Number(inspector.value)], false);
+        const onInspector = () => show(samples()[Number(inspector.value)]);
+        const onInspectorFocus = () => show(samples()[Number(inspector.value)]);
         const onInspectorBlur = () => clear();
         const onInspectorKeyDown = event => {
-            if (event.key === "Escape") inspector.blur();
+            if (event.key === "Escape") clear();
         };
 
+        const onOutside = event => {
+            if (cursor.classList.contains("visible") && !root.contains(event.target)) clear();
+        };
+        if (samples().length) inspector.setAttribute("aria-valuetext", formatSample(samples()[0]));
+        document.addEventListener("pointerdown", onOutside);
+        svg.addEventListener("pointerdown", onPointerMove);
         svg.addEventListener("pointermove", onPointerMove);
         svg.addEventListener("pointerleave", onPointerLeave);
         inspector.addEventListener("input", onInspector);
@@ -102,7 +106,7 @@ window.segmentProfile = (() => {
         inspector.addEventListener("keydown", onInspectorKeyDown);
         root.dataset.profileBound = "true";
         bindings.set(chartId, {
-            root, svg, inspector, group, clear,
+            root, svg, inspector, group, clear, onOutside,
             onPointerMove, onPointerLeave, onInspector, onInspectorFocus, onInspectorBlur, onInspectorKeyDown
         });
     }
@@ -110,6 +114,8 @@ window.segmentProfile = (() => {
     function unbind(chartId) {
         const binding = bindings.get(chartId);
         if (!binding) return;
+        document.removeEventListener("pointerdown", binding.onOutside);
+        binding.svg.removeEventListener("pointerdown", binding.onPointerMove);
         binding.svg.removeEventListener("pointermove", binding.onPointerMove);
         binding.svg.removeEventListener("pointerleave", binding.onPointerLeave);
         binding.inspector.removeEventListener("input", binding.onInspector);

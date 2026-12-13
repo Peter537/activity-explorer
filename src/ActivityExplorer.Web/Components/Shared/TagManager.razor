@@ -1,8 +1,8 @@
 @inject IActivityOrganizationService Organization
 @implements IDisposable
 
-<details class="tag-manager">
-    <summary @ref="_summary">Manage tags</summary>
+<div class="tag-manager">
+    <PacePanel @ref="_panel" Title="Manage tags" Icon="tag" OnDismiss="Dismiss">
     <div class="tag-manager-content" aria-busy="@_busy">
         <StatusMessage Message="@_message" IsError="@_error" />
         @if (_committedMessage is not null)
@@ -29,7 +29,7 @@
             }
             else
             {
-                <label class="managed-tag-search"><span>Find managed tags</span><input type="search" @bind="_query" @bind:event="oninput" disabled="@_busy" /></label>
+                <label class="managed-tag-search"><span>Find managed tags</span><input type="text" inputmode="search" @bind="_query" @bind:event="oninput" disabled="@_busy" /></label>
                 @if (_query.Length > 0) { <p class="muted" role="status">Showing @VisibleTags.Count of @_tags.Count tags. A tag being edited stays visible.</p> }
                 @if (VisibleTags.Count == 0) { <p class="muted">No matching tags.</p> }
             }
@@ -83,7 +83,8 @@
             }
         }
     </div>
-</details>
+    </PacePanel>
+</div>
 
 @code {
     [Parameter, EditorRequired] public Guid OwnerId { get; set; }
@@ -100,8 +101,9 @@
     private string? _message;
     private string? _committedMessage;
     private bool _loaded, _busy, _loadFailed, _error, _disposed;
-    private bool _focusRename, _focusDelete, _focusSummary;
-    private ElementReference _renameInput, _deleteButton, _summary;
+    private bool _focusRename, _focusDelete, _focusPanel;
+    private ElementReference _renameInput, _deleteButton;
+    private PacePanel _panel = default!;
     private readonly string _deleteHeadingId = $"tag-delete-{Guid.NewGuid():N}";
     private CancellationTokenSource _cancellation = new();
     private IReadOnlyList<TagSummary> VisibleTags => _tags.Where(tag => tag.Id == _renamingId || tag.Id == _deleting?.Id ||
@@ -122,14 +124,14 @@
             _renamingId = null;
             _deleting = null;
             _committedMessage = null;
-            _focusRename = _focusDelete = _focusSummary = false;
+            _focusRename = _focusDelete = _focusPanel = false;
         }
         else if (_deleting is not null)
         {
             _deleting = null;
             _affectedSearches = [];
             _focusDelete = false;
-            _focusSummary = true;
+            _focusPanel = true;
         }
         _loadedRevision = Revision;
         await LoadTagsAsync(preserveMessage: !ownerChanged && !_error);
@@ -139,7 +141,7 @@
     {
         if (_focusRename) { _focusRename = false; await _renameInput.FocusAsync(); }
         if (_focusDelete) { _focusDelete = false; await _deleteButton.FocusAsync(); }
-        if (_focusSummary) { _focusSummary = false; await _summary.FocusAsync(); }
+        if (_focusPanel) { _focusPanel = false; await _panel.FocusCloseAsync(); }
     }
 
     private Task LoadAsync() => LoadTagsAsync(preserveMessage: false);
@@ -223,11 +225,18 @@
         }
     }
 
+    private void Dismiss()
+    {
+        _renamingId = null;
+        _deleting = null;
+        _focusPanel = _focusRename = _focusDelete = false;
+    }
+
     private void CancelEdit()
     {
         _renamingId = null;
         _deleting = null;
-        _focusSummary = true;
+        _focusPanel = true;
     }
 
     private Task CreateAsync() => MutateAsync(async (owner, token) =>
@@ -260,7 +269,7 @@
             _deleting = null;
             _message = success;
             _committedMessage = success;
-            _focusSummary = !clearName;
+            _focusPanel = !clearName;
             await RefreshMutationAsync();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }

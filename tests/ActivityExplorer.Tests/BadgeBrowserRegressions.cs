@@ -66,11 +66,16 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(page.Locator(".badge-evidence li")).ToHaveCountAsync(4);
             Assert.DoesNotContain("Later activity", await page.Locator(".badge-evidence").InnerTextAsync(), StringComparison.Ordinal);
             await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Related tiers and editions" })).ToBeVisibleAsync();
-            await Assertions.Expect(page.Locator(".edition-year")).ToHaveCountAsync(10);
+            await Assertions.Expect(page.Locator(".edition-year option")).ToHaveCountAsync(10);
+            var editions = page.GetByRole(AriaRole.Combobox, new() { Name = "Edition year", Exact = true });
+            var firstYear = await page.Locator(".edition-list").InnerTextAsync();
+            await editions.SelectOptionAsync(await editions.InputValueAsync() == "1" ? "0" : "1");
+            await Assertions.Expect(page.Locator(".edition-list")).Not.ToHaveTextAsync(firstYear);
+            await Assertions.Expect(page.Locator(".edition-list")).ToHaveCountAsync(1);
             var detailUrl = page.Url;
             await page.GetByRole(AriaRole.Link, new() { Name = "Older years" }).ClickAsync();
             await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("historyPage=2"));
-            await Assertions.Expect(page.Locator(".edition-year")).ToHaveCountAsync(10);
+            await Assertions.Expect(page.Locator(".edition-year option")).ToHaveCountAsync(10);
             await Assertions.Expect(page.GetByRole(AriaRole.Navigation, new() { Name = "Badge history pages" })).ToContainTextAsync("Page 2");
             await page.GoBackAsync(new() { WaitUntil = WaitUntilState.NetworkIdle });
             await Assertions.Expect(page).ToHaveURLAsync(detailUrl);

@@ -76,7 +76,7 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(tags.GetByRole(AriaRole.Checkbox, new() { Name = "Travel", Exact = true })).ToHaveCountAsync(0);
             await ApplyReportingFiltersAsync(page);
             var saved = page.Locator(".saved-searches");
-            await saved.Locator("summary").ClickAsync();
+            await saved.Locator(".panel-trigger").ClickAsync();
             await saved.GetByRole(AriaRole.Combobox, new() { Name = "Saved search", Exact = true }).SelectOptionAsync(seed.SelectedSavedSearch.ToString());
             await saved.GetByLabel("Find saved searches", new() { Exact = true }).FillAsync("Zulu");
             await Assertions.Expect(saved.GetByRole(AriaRole.Combobox, new() { Name = "Saved search", Exact = true })).ToHaveValueAsync(seed.SelectedSavedSearch.ToString());
@@ -85,8 +85,9 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(page).ToHaveURLAsync(new Regex(seed.TrainingTag.ToString()));
             await Assertions.Expect(tags.GetByRole(AriaRole.Checkbox, new() { Name = "Training", Exact = true })).ToBeCheckedAsync();
             var manager = page.Locator(".tag-manager");
-            await manager.Locator("summary").ClickAsync();
+            await manager.Locator(".panel-trigger").ClickAsync();
             await manager.GetByRole(AriaRole.Button, new() { Name = "Rename tag Training", Exact = true }).ClickAsync();
+            await Assertions.Expect(manager.GetByLabel("Tag name", new() { Exact = true })).ToBeFocusedAsync();
             await manager.GetByLabel("Find managed tags", new() { Exact = true }).FillAsync("Commute");
             await Assertions.Expect(manager.GetByLabel("Tag name", new() { Exact = true })).ToBeVisibleAsync();
             await Assertions.Expect(manager.Locator(".managed-tag")).ToHaveCountAsync(2);
@@ -215,7 +216,7 @@ public sealed partial class BrowserRegressionTests
 
     private static async Task AssertLibraryResponsiveAsync(IPage page, string name)
     {
-        var captures = Path.Combine(FindRepositoryRoot(), "artifacts", "library-ui");
+        var captures = Path.Combine(CaptureRoot(FindRepositoryRoot()), "library-ui");
         Directory.CreateDirectory(captures);
         foreach (var width in new[] { 320, 360, 375, 768, 1121, 1280, 1920 })
         {

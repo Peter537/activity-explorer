@@ -1,5 +1,6 @@
 using ActivityExplorer.Core.Domain;
 using ActivityExplorer.Core.Models;
+using ActivityExplorer.Infrastructure.Processing;
 using ActivityExplorer.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -95,20 +96,38 @@ public sealed partial class ActivityReadService
         var records = await StatisticsReadService.ReadRecordsAsync(db, query.OwnerId, RecordScope.All, cancellationToken, query.Sport);
         var highlightsPending = await ProjectionVersions.PendingRecords(db)
             .AnyAsync(state => !query.OwnerId.HasValue || state.OwnerId == query.OwnerId, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
         var names = periods.ToDictionary(period => period.OwnerId, period => period.OwnerName);
         var recent = selected.OrderByDescending(item => item.Activity.StartTime).ThenBy(item => item.Activity.Id).Take(8)
             .Select(item => new ActivitySummary(item.Activity.Id, item.Activity.OwnerId, names[item.Activity.OwnerId],
                 item.Activity.Title, item.Activity.Sport, item.Activity.StartTime, item.Activity.DistanceMeters,
                 item.Activity.MovingSeconds, item.Activity.ElevationMeters, item.Activity.AveragePowerWatts,
                 item.Activity.Device, item.Activity.HasGps, item.Activity.HasPower)).ToArray();
+        var tracks = new Dictionary<Guid, IReadOnlyList<TrackPoint>>();
+        var visuals = query.IncludeVisuals && !maximumBuckets.HasValue;
+        if (visuals && recent.Any(item => item.HasGps))
+        {
+            var ids = recent.Where(item => item.HasGps).Select(item => item.Id).ToArray();
+            var shapes = await db.Activities.AsNoTracking().Where(activity => ids.Contains(activity.Id))
+                .Select(activity => new { activity.Id, activity.SimplifiedGeometryWkb }).ToArrayAsync(cancellationToken);
+            foreach (var shape in shapes)
+                tracks[shape.Id] = GeometryCodec.FromWkb(shape.SimplifiedGeometryWkb);
+        }
+        await transaction.CommitAsync(cancellationToken);
+        var trend = Buckets(selected, periods, query.Granularity, cancellationToken, visuals);
         return new(Totals(selected), comparison, comparisonUnavailable, periods, comparisonPeriods,
-            Buckets(selected, periods, query.Granularity, cancellationToken), Sports(selected), recent,
+            trend, Sports(selected), recent,
             records.OrderBy(record => record.Sport).ThenBy(record => RecordCatalog.CategoryOrder(record.Kind))
                 .ThenBy(record => RecordCatalog.TargetOrder(record.Sport, record.Kind, record.Key))
                 .ThenBy(record => record.Key, StringComparer.Ordinal).ThenBy(record => record.OwnerId).Take(5).ToArray(),
             Names(selected.Select(item => item.Activity.Device)), Names(selected.Select(item => item.Activity.Gear), includeUnassigned: true), hasAny)
-        { HighlightsPending = highlightsPending };
+        {
+            HighlightsPending = highlightsPending,
+            RecentTracks = tracks,
+            DailyTrend = visuals && trend.Length > 0 && trend[^1].End.DayNumber - trend[0].Start.DayNumber < 366
+                ? Days(selected, trend[0].Start, trend[^1].End).Select(day =>
+                    new ReportingBucket(day.Date, day.Date, day.Totals) { Sports = day.Sports }).ToArray()
+                : []
+        };
     }
 
     public async Task<TrainingCalendarSummary> GetTrainingCalendarAsync(
@@ -123,25 +142,38 @@ public sealed partial class ActivityReadService
         var owners = await ReportingDateQuery.ResolveAsync(db, query.OwnerId, new(ReportingPreset.AllTime), asOf, cancellationToken);
         var zone = ReportingTimeZone.Resolve(query.OwnerId.HasValue && owners.Count > 0 ? owners[0].TimeZoneId : null);
         var selected = query.Month ?? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(asOf, zone).DateTime);
-        var month = new DateOnly(selected.Year, selected.Month, 1);
+        var month = new DateOnly(selected.Year, query.FullYear ? 1 : selected.Month, 1);
+        if (query.FullYear && month.Year == 9999) throw new ArgumentException("Choose a year before 9999.");
         if (month == new DateOnly(9999, 12, 1)) throw new ArgumentException("Choose a month before December 9999.");
-        var end = month.AddMonths(1).AddDays(-1);
+        var end = month.AddMonths(query.FullYear ? 12 : 1).AddDays(-1);
         var periods = owners.Select(owner => ReportingDates.Resolve(new(ReportingPreset.Custom, month, end),
             owner.OwnerId, owner.OwnerName, owner.TimeZoneId, asOf)).ToArray();
-        var activities = await ReadReportingActivitiesAsync(ReportingSource(db, query.OwnerId, criteria), periods, cancellationToken);
+        var scope = query.FullYear ? criteria with { Sport = null } : criteria;
+        var rows = await ReadReportingActivitiesAsync(ReportingSource(db, query.OwnerId, scope), periods, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        var groups = activities.ToLookup(activity => activity.Date);
-        var days = Enumerable.Range(0, end.DayNumber - month.DayNumber + 1).Select(offset =>
-        {
-            var date = month.AddDays(offset);
-            var rows = groups[date].ToArray();
-            return new TrainingCalendarDay(date, Totals(rows), Sports(rows));
-        }).ToArray();
+        var activities = query.FullYear && criteria.Sport is { } sport ? rows.Where(row => row.Activity.Sport == sport).ToArray() : rows;
+        var days = Days(activities, month, end);
+        var scaleDays = ReferenceEquals(activities, rows) ? days : Days(rows, month, end);
         // Even an empty profile collection has a complete, navigable month.
         var calendarRange = periods.Length == 0
             ? [new ResolvedOwnerPeriod(Guid.Empty, "", zone.Id, month, end, null, null)]
             : periods;
-        return new(month, Totals(activities), periods, days, Buckets(activities, calendarRange, TrendGranularity.Weekly, cancellationToken));
+        return new(month, Totals(activities), periods, days, Buckets(activities, calendarRange, TrendGranularity.Weekly, cancellationToken))
+        {
+            PeakDailyDistance = scaleDays.Max(day => day.Totals.DistanceMeters),
+            PeakDailyMovingTime = scaleDays.Max(day => day.Totals.MovingSeconds)
+        };
+    }
+
+    private static TrainingCalendarDay[] Days(LocalReportingActivity[] activities, DateOnly start, DateOnly end)
+    {
+        var groups = activities.ToLookup(activity => activity.Date);
+        return Enumerable.Range(0, end.DayNumber - start.DayNumber + 1).Select(offset =>
+        {
+            var date = start.AddDays(offset);
+            var rows = groups[date].ToArray();
+            return new TrainingCalendarDay(date, Totals(rows), Sports(rows));
+        }).ToArray();
     }
 
     private static IQueryable<Activity> ReportingSource(ExplorerDbContext db, Guid? owner, ActivityCriteria criteria) =>
@@ -185,7 +217,7 @@ public sealed partial class ActivityReadService
         .ThenBy(item => item.Name, StringComparer.Ordinal).ThenBy(item => item.IsUnassigned).Take(5).ToArray();
 
     private static ReportingBucket[] Buckets(LocalReportingActivity[] activities, IReadOnlyList<ResolvedOwnerPeriod> periods,
-        TrendGranularity granularity, CancellationToken cancellationToken)
+        TrendGranularity granularity, CancellationToken cancellationToken, bool includeSports = false)
     {
         var from = periods.Count > 0 && periods.All(period => period.From.HasValue)
             ? periods.Min(period => period.From) : activities.Select(activity => (DateOnly?)activity.Date).Min();
@@ -199,7 +231,9 @@ public sealed partial class ActivityReadService
         {
             cancellationToken.ThrowIfCancellationRequested();
             var end = ReportingProgress.BucketEnd(start, granularity);
-            result.Add(new(start < from ? from.Value : start, end > to ? to.Value : end, Totals(groups[start].ToArray())));
+            var items = groups[start].ToArray();
+            result.Add(new(start < from ? from.Value : start, end > to ? to.Value : end, Totals(items))
+                { Sports = includeSports ? Sports(items) : [] });
             if (end >= to) break;
             start = end.AddDays(1);
         }

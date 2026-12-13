@@ -8,18 +8,18 @@
 <PageHeader Title="MCP access" Summary="Review the capabilities granted to local desktop and IDE clients, and select files they may use." />
 @if (!Writes.Enabled)
 {
-    <div class="notice">MCP writes are disabled. Read-only clients can continue to query the library. Enable MCP writes and select permitted profile IDs in the Web app configuration to allow prepared changes.</div>
+    <section class="panel access-mode"><div class="pace-tile"><PaceIcon Name="plug" Size="24" /></div><h2>Read-only access</h2><p>MCP writes are disabled. Read-only clients can continue to query the library. Enable MCP writes and select permitted profile IDs in the Web app configuration to allow prepared changes.</p><a href="/settings">Back to settings</a></section>
 }
 else
 {
     <section class="panel form-panel">
-        <h2>Granted capabilities</h2>
+        <h2><PaceIcon Name="plug" /> Granted capabilities</h2>
         <p>Every change requires a preview and confirmation. Destructive actions: <strong>@(Writes.Options.AllowDestructive ? "enabled" : "disabled")</strong>. Global administration: <strong>@(Writes.Options.AllowAdministration ? "enabled" : "disabled")</strong>.</p>
         <p>Permitted profiles: @string.Join(", ", _profiles.Where(profile => Writes.Options.ProfileIds.Contains(profile.Id)).Select(profile => profile.DisplayName))</p>
         <p class="muted">Newly created profiles are not automatically granted access. File selections expire after one hour or a Web app restart.</p>
     </section>
     <section class="panel form-panel">
-        <h2>Approve a file or folder</h2>
+        <h2><PaceIcon Name="layers" /> Approve a file or folder</h2>
         <div class="inline-fields">
             <label><span>Profile</span><select @bind="_profileId" disabled="@(!RendererInfo.IsInteractive || _busy)">@foreach (var profile in _profiles.Where(profile => Writes.Options.ProfileIds.Contains(profile.Id))) { <option value="@profile.Id">@profile.DisplayName</option> }</select></label>
             <label class="grow"><span>File for a later import</span><InputFile OnChange="SelectFile" disabled="@(!RendererInfo.IsInteractive || _busy || _profileId == Guid.Empty)" /></label>

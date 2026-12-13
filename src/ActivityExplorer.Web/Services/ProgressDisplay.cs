@@ -39,10 +39,16 @@ internal static class ProgressDisplay
         "ascent" => $"{value:N0} m",
         _ => value.ToString("N0", CultureInfo.CurrentCulture)
     };
+    public static bool CoversBucket(ReportingBucket bucket, IReadOnlyList<ResolvedOwnerPeriod> periods) =>
+        periods.All(period => !(period.From > bucket.Start || period.To < bucket.End));
+
+    public static string Change(string metric, double delta) =>
+        (delta > 0 ? "+" : delta < 0 ? "−" : "") + FormatValue(metric, Math.Abs(delta));
+
     public static string Comparison(string metric, double selected, double baseline)
     {
         var delta = selected - baseline;
-        var absolute = (delta > 0 ? "+" : delta < 0 ? "−" : "") + FormatValue(metric, Math.Abs(delta));
+        var absolute = Change(metric, delta);
         var percent = ReportingProgress.PercentageChange(selected, baseline) is { } percentage
             ? $"{percentage:+0.0;-0.0;0.0}%" : "percentage unavailable (zero baseline)";
         return $"Compared with {FormatValue(metric, baseline)} · {absolute} · {percent}";

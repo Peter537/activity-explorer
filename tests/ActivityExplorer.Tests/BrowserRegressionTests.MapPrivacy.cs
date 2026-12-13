@@ -49,9 +49,12 @@ public sealed partial class BrowserRegressionTests
             Assert.Equal(0, Volatile.Read(ref requestedStyles));
 
             await page.GotoAsync(origin + "/settings", new() { WaitUntil = WaitUntilState.NetworkIdle });
-            await page.RunAndWaitForResponseAsync(
-                () => page.GetByRole(AriaRole.Checkbox, new() { Name = "Enable OpenFreeMap on every map" }).CheckAsync(),
-                response => response.Url == origin + "/settings" && response.Request.ResourceType == "document");
+            // A response can arrive before the browser commits the forced settings reload.
+            var beforeReload = await page.EvaluateAsync<double>("performance.timeOrigin");
+            var enableMap = page.GetByRole(AriaRole.Checkbox, new() { Name = "Enable OpenFreeMap on every map" });
+            await enableMap.CheckAsync();
+            await page.WaitForFunctionAsync("previous => performance.timeOrigin !== previous", beforeReload);
+            await Assertions.Expect(enableMap).ToBeCheckedAsync();
             var online = await page.GotoAsync(origin + "/map") ?? throw new InvalidOperationException("Online map did not navigate.");
             Assert.Contains("https://tiles.openfreemap.org", online.Headers["content-security-policy"], StringComparison.Ordinal);
             await Assertions.Expect(page.Locator(".maplibregl-ctrl-attrib-inner")).ToContainTextAsync("Fictional map contributor");

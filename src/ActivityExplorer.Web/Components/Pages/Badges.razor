@@ -7,7 +7,14 @@
 
 <PageTitle>@(_selected?.Definition.Name ?? "Badges") - Activity Explorer</PageTitle>
 <PageHeader Title="@(_selected?.Definition.Name ?? "Badges")" Summary="@(_selected is null ? "Your activity history, collected in achievements." : _selected.Definition.Requirement)">
-    <Actions><button class="button" disabled="@_loading" @onclick="LoadAsync">Refresh</button></Actions>
+    <Actions>
+        <PacePanel Title="How badges and levels work" Help="true">
+            <p>Every qualifying tier earns points. Level L starts at 5 × (L − 1)² points.</p>
+            <p>Indoor activities count. Awards use your profile’s local start dates and update when activities are imported, transferred or deleted.</p>
+            <p>An active day needs 20 moving minutes in total. Activity counts, dates, sport variety, morning and night badges need an activity of at least 10 moving minutes. Missing measurements earn no progress.</p>
+        </PacePanel>
+        <button class="button" disabled="@_loading" @onclick="LoadAsync">Refresh</button>
+    </Actions>
 </PageHeader>
 @if (_error is not null)
 {
@@ -32,7 +39,7 @@ else if (_snapshot is null)
             <h2>@profile.Name</h2>
             @if (profile.Level is { } level)
             {
-                <strong class="profile-level">Level @level.Level</strong>
+                <strong class="profile-level"><PaceIcon Name="badge" Size="28" /> Level @level.Level</strong>
                 <p>@level.Points points · @profile.EarnedCount earned badges</p>
                 <p class="muted">As of @profile.AsOf?.ToString("d MMM yyyy")</p>
                 <a class="button primary" href="@Url(owner: profile.OwnerId)">Explore @profile.Name's badges</a>
@@ -44,7 +51,7 @@ else if (_snapshot is null)
 }
 else
 {
-    <section class="badge-summary" aria-label="Badge points and level">
+    <section class="badge-summary badge-level" aria-label="Badge points and level">
         <div><span class="muted">@_snapshot.OwnerName</span><strong class="profile-level">Level @_snapshot.Level.Level</strong></div>
         <div class="level-progress"><div><strong>@_snapshot.Level.Points points</strong><span>@(_snapshot.Level.NextLevelPoints - _snapshot.Level.Points) to level @(_snapshot.Level.Level + 1)</span></div><progress value="@_snapshot.Level.EarnedInLevel" max="@_snapshot.Level.RequiredInLevel" aria-label="Progress to next level"></progress></div>
         <div><strong>@_snapshot.EarnedCount</strong><span class="muted"> badges earned</span></div>
@@ -84,17 +91,32 @@ else
         <section class="panel">
             <h2>Related tiers and editions</h2>
             <p class="muted">Status through @_snapshot.AsOf.ToString("d MMM yyyy"). Later editions have no later activity data in this snapshot.</p>
-            @foreach (var year in _history)
+            @if (_history.Count > 0)
             {
-                <details class="edition-year" open="@(year.Year is null || year.Year == _selected.StartsOn?.Year)">
-                    <summary>@(year.Year?.ToString(CultureInfo.InvariantCulture) ?? "Lifetime milestones") <span>@year.Editions.Count(x => x.Status == BadgeStatus.Completed) earned / @year.Editions.Count editions</span></summary>
+                var year = _history[_yearIndex];
+                <div class="edition-year">
+                    <div class="panel-heading">
+                        @if (_history.Count > 1)
+                        {
+                            <label><span>Edition year</span>
+                                <select aria-label="Edition year" @bind="_yearIndex">
+                                    @for (var index = 0; index < _history.Count; index++)
+                                    {
+                                        <option value="@index">@(_history[index].Year?.ToString() ?? "Lifetime milestones")</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                        else { <strong>@(year.Year?.ToString() ?? "Lifetime milestones")</strong> }
+                        <span class="muted" role="status">@year.Editions.Count(x => x.Status == BadgeStatus.Completed) of @year.Editions.Count earned</span>
+                    </div>
                     <ul class="edition-list">
                     @foreach (var edition in year.Editions)
                     {
                         <li><a href="@DetailUrl(edition)"><span>@edition.Definition.Name <small>@EditionLabel(edition)</small></span><span class="badge-status @StatusClass(edition.Status)">@StatusLabel(edition.Status)</span></a></li>
                     }
                     </ul>
-                </details>
+                </div>
             }
             @if (_historyPages > 1)
             {
@@ -123,7 +145,6 @@ else
             <label class="badge-search"><span>Search badges</span><input type="search" value="@_search" @onchange='e => FilterChanged("search", e)' maxlength="120" /></label>
             <a href="@Url(reset: true)">Reset filters</a>
         </div>
-        <details class="badge-help"><summary>How badges and levels work</summary><p>Every qualifying tier adds its points. Level L starts at 5 × (L − 1)² points. Awards use your profile timezone and the activity's start date. Indoor activities count. Importing older activities fills historical gaps; deleting or transferring activities can remove awards and points.</p><p>Active days require 20 total moving minutes. Activity counts, calendar dates, sport variety, morning and night require an activity with at least 10 moving minutes. Unsupported or missing metrics do not earn progress.</p></details>
         <div class="badge-results-heading"><h2>@(_view == "collection" ? "Your badge families" : _snapshot.Month.ToString("MMMM yyyy"))</h2><span role="status">@_filtered.Count @(_view == "collection" ? "families" : "badges")</span></div>
         @if (_filtered.Count == 0)
         {
@@ -181,6 +202,7 @@ else
     private string? _error;
     private string _view = "month", _sport = "all", _type = "all", _status = "all", _search = "";
     private int _page = 1, _evidenceLimit = 50;
+    private int _yearIndex;
     private int _historyPage = 1, _historyPages = 1;
     private Guid? _owner;
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(_filtered.Count / 24d));
@@ -264,6 +286,7 @@ else
         _historyPages = Math.Max(1, (years.Length + HistoryYearsPerPage - 1) / HistoryYearsPerPage);
         var selectedPage = Math.Max(0, Array.IndexOf(years, detail.Selected.StartsOn?.Year)) / HistoryYearsPerPage + 1;
         _historyPage = int.TryParse(QueryHistoryPage, out var page) ? Math.Clamp(page, 1, _historyPages) : selectedPage;
+        _yearIndex = _historyPage == selectedPage ? Math.Max(0, Array.IndexOf(years, detail.Selected.StartsOn?.Year)) % HistoryYearsPerPage : 0;
         _history = years.Skip((_historyPage - 1) * HistoryYearsPerPage).Take(HistoryYearsPerPage)
             .Select(year => new HistoryYear(year, detail.Snapshot.FamilyEditions(family, year)
                 .OrderByDescending(x => x.StartsOn).ThenBy(x => x.Definition.Target).ToArray())).ToArray();

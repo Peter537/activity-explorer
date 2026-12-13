@@ -149,7 +149,12 @@ window.activityExplorerMap = (() => {
         if (!viewport) return;
         const { container, heading, summary, list, navigation, previous, next, counter, announcement } = viewport;
         container.hidden = entry.options.explorationView !== "lines";
-        if (container.hidden) return;
+        if (container.hidden) {
+            // Previous line results must not shadow the current cell's contributor links.
+            list.replaceChildren();
+            viewport.page = 0;
+            return;
+        }
         const rows = lineLayers.flatMap(layer => entry.visibleLines.get(layer.name) || []).map(lineDetail).filter(Boolean);
         const active = document.activeElement;
         const focusedHref = !announce && list.contains(active) ? active.getAttribute("href") : null;

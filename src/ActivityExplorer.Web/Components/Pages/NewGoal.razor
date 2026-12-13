@@ -7,7 +7,7 @@
 @inject ILogger<NewGoal> Logger
 
 <PageTitle>New goal - Activity Explorer</PageTitle>
-<PageHeader Title="New goal"><Actions><a class="button" href="/goals">Back to goals</a></Actions></PageHeader>
+<PageHeader Title="New goal" Summary="Choose a target, the activities that count and how often the goal repeats."><Actions><a class="button" href="/goals">Back to goals</a></Actions></PageHeader>
 <section class="panel">
     <form class="goal-form" @onsubmit="CreateAsync" @onsubmit:preventDefault>
         <fieldset disabled="@_saving">

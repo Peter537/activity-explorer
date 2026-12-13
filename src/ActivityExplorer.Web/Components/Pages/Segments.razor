@@ -7,47 +7,20 @@
 @using ActivityExplorer.Web.Components.Shared
 
 <PageTitle>Segments - Activity Explorer</PageTitle>
-<PageHeader Title="Segments" Summary="Directional, sport-specific paths matched against your own history." />
+<PageHeader Title="Segments" Summary="Compare efforts on the same directional path.">
+    <Actions>
+        <a class="button" href="/map"><PaceIcon Name="map" /> World Map</a>
+        @if (ProfileState.Profiles.Count > 0)
+        {
+            <a class="button" href="@(Navigation.Uri.Split('#')[0] + "#import-segment")"><PaceIcon Name="up" /> Import path</a>
+            <a class="button primary" href="@(Navigation.Uri.Split('#')[0] + "#draw-segment")"><PaceIcon Name="plus" /> Draw segment</a>
+        }
+    </Actions>
+</PageHeader>
 <div class="notice subtle">Every segment is a local definition. Activity Explorer does not contact provider catalogs or upload your paths.</div>
 @if (_message is not null) { <div class="notice @(_messageIsError ? "error" : null)" role="status">@_message</div> }
-@if (ProfileState.Profiles.Count > 0)
-{
-    <section class="panel form-panel segment-import-panel">
-        <div class="panel-heading"><div><h2>Create from a file</h2><p class="muted">Import one directional path from GPX, FIT segment/course, TCX, KML, or GeoJSON.</p></div><span>Local only</span></div>
-        <div class="form-grid">
-            <label><span>Segment path file</span><input id="@ImportInputId" class="segment-file-input" type="file" accept=".gpx,.fit,.tcx,.kml,.geojson,.json" /></label>
-            <label><span>Profile</span><select @bind="_ownerId">@foreach (var profile in ProfileState.Profiles) { <option value="@profile.Id">@profile.DisplayName</option> }</select></label>
-            <label><span>Sport</span><select @bind="_importSport">@foreach (var sport in Format.Sports) { <option value="@sport">@sport</option> }</select></label>
-            <label><span>Name</span><input maxlength="240" @bind="_importName" @bind:event="oninput" /></label>
-            <label><span>Start point (optional)</span><input type="number" min="0" placeholder="0" @bind="_importStart" @bind:event="oninput" /></label>
-            <label><span>End point (optional)</span><input type="number" min="1" placeholder="Last point" @bind="_importEnd" @bind:event="oninput" /></label>
-            <label><span>Tolerance (m)</span><input type="number" min="10" max="200" @bind="_importTolerance" @bind:event="oninput" /></label>
-            <label class="checkbox-field"><input type="checkbox" @bind="_importReverse" /><span>Reverse direction</span></label>
-        </div>
-        <div class="import-guidance">
-            <p><strong>Review direction:</strong> file order is start to finish. Reverse it when the path should match in the opposite direction. Leave trim fields blank to use the complete path.</p>
-            <p>Only geometry, the safe file name, and its format are retained as provenance. Provider IDs, leaderboards, popularity, and other-athlete data are discarded. Import only files you control or have permission to reuse.</p>
-        </div>
-        <div class="button-row"><button class="button primary" disabled="@(!CanImport || _importing)" @onclick="ImportFile">@(_importing ? "Creating local segment..." : "Import as local segment")</button></div>
-    </section>
-    <section class="panel form-panel">
-        <div class="panel-heading"><h2>Draw a segment</h2><span>@_drawn.Count points</span></div>
-        <div class="form-grid">
-            <label><span>Profile</span><select @bind="_ownerId">@foreach (var profile in ProfileState.Profiles) { <option value="@profile.Id">@profile.DisplayName</option> }</select></label>
-            <label><span>Sport</span><select @bind="_sport">@foreach (var sport in Format.Sports) { <option value="@sport">@sport</option> }</select></label>
-            <label><span>Name</span><input maxlength="240" @bind="_name" /></label>
-            <label><span>Tolerance (m)</span><input type="number" min="10" max="200" @bind="_tolerance" /></label>
-        </div>
-        <MapCanvas @ref="_drawMap" Editable="true" PointsChanged="DrawingChanged" CssClass="detail-map" Label="Segment drawing map" ShowDisclosure="true" />
-        <div class="button-row"><button class="button" @onclick="Undo">Undo point</button><button class="button" @onclick="Clear">Clear</button><button class="button primary" disabled="@(!CanCreate || _creating)" @onclick="CreateDrawn">@(_creating ? "Creating segment..." : "Create segment")</button></div>
-    </section>
-}
-else
-{
-    <section class="empty-state"><h2>Create a profile first</h2><p>Segments belong to a local profile. Create one before drawing a path.</p><a class="button primary" href="/profiles">Create profile</a></section>
-}
 @if (_segments is null) { <div class="loading">Loading segments...</div> }
-else if (_segments.Count == 0) { <section class="empty-state"><h2>No segments yet</h2><p>Import or draw one above, create one from a route, or select part of an activity.</p><a class="button" href="/activities">Browse activities</a></section> }
+else if (_segments.Count == 0) { <section class="empty-state"><h2>No segments yet</h2><p>Import or draw one below, create one from a route, or select part of an activity.</p><a class="button" href="/activities">Browse activities</a></section> }
 else
 {
     <section class="panel segment-library" aria-labelledby="saved-segments-heading">
@@ -68,6 +41,44 @@ else
         </ul>
     </section>
 }
+
+@if (ProfileState.Profiles.Count > 0)
+{
+    <section id="import-segment" class="panel form-panel segment-import-panel">
+        <div class="panel-heading"><div><h2>Create from a file</h2><p class="muted">Import one directional path from GPX, FIT segment/course, TCX, KML, or GeoJSON.</p></div><span>Local only</span></div>
+        <div class="form-grid">
+            <label><span>Segment path file</span><input id="@ImportInputId" class="segment-file-input" type="file" accept=".gpx,.fit,.tcx,.kml,.geojson,.json" /></label>
+            <label><span>Profile</span><select @bind="_ownerId">@foreach (var profile in ProfileState.Profiles) { <option value="@profile.Id">@profile.DisplayName</option> }</select></label>
+            <label><span>Sport</span><select @bind="_importSport">@foreach (var sport in Format.Sports) { <option value="@sport">@sport</option> }</select></label>
+            <label><span>Name</span><input maxlength="240" @bind="_importName" @bind:event="oninput" /></label>
+            <label><span>Start point (optional)</span><input type="number" min="0" placeholder="0" @bind="_importStart" @bind:event="oninput" /></label>
+            <label><span>End point (optional)</span><input type="number" min="1" placeholder="Last point" @bind="_importEnd" @bind:event="oninput" /></label>
+            <label><span>Tolerance (m)</span><input type="number" min="10" max="200" @bind="_importTolerance" @bind:event="oninput" /></label>
+            <label class="checkbox-field"><input type="checkbox" @bind="_importReverse" /><span>Reverse direction</span></label>
+        </div>
+        <div class="import-guidance">
+            <p><strong>Review direction:</strong> file order is start to finish. Reverse it when the path should match in the opposite direction. Leave trim fields blank to use the complete path.</p>
+            <p>Only geometry, the safe file name, and its format are retained as provenance. Provider IDs, leaderboards, popularity, and other-athlete data are discarded. Import only files you control or have permission to reuse.</p>
+        </div>
+        <div class="button-row"><button class="button primary" disabled="@(!CanImport || _importing)" @onclick="ImportFile">@(_importing ? "Creating local segment..." : "Import as local segment")</button></div>
+    </section>
+    <section id="draw-segment" class="panel form-panel">
+        <div class="panel-heading"><h2>Draw a segment</h2><span>@_drawn.Count points</span></div>
+        <div class="form-grid">
+            <label><span>Profile</span><select @bind="_ownerId">@foreach (var profile in ProfileState.Profiles) { <option value="@profile.Id">@profile.DisplayName</option> }</select></label>
+            <label><span>Sport</span><select @bind="_sport">@foreach (var sport in Format.Sports) { <option value="@sport">@sport</option> }</select></label>
+            <label><span>Name</span><input maxlength="240" @bind="_name" /></label>
+            <label><span>Tolerance (m)</span><input type="number" min="10" max="200" @bind="_tolerance" /></label>
+        </div>
+        <MapCanvas @ref="_drawMap" Editable="true" PointsChanged="DrawingChanged" CssClass="detail-map" Label="Segment drawing map" ShowDisclosure="true" />
+        <div class="button-row"><button class="button" @onclick="Undo">Undo point</button><button class="button" @onclick="Clear">Clear</button><button class="button primary" disabled="@(!CanCreate || _creating)" @onclick="CreateDrawn">@(_creating ? "Creating segment..." : "Create segment")</button></div>
+    </section>
+}
+else
+{
+    <section class="empty-state"><h2>Create a profile first</h2><p>Segments belong to a local profile. Create one before drawing a path.</p><a class="button primary" href="/profiles">Create profile</a></section>
+}
+
 @code {
     [Parameter, SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
     [Parameter, SupplyParameterFromQuery(Name = "sport")] public string? SearchSport { get; set; }

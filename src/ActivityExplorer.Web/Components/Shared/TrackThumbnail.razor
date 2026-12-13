@@ -1,0 +1,45 @@
+@if (_path is not null)
+{
+    <svg class="track-thumbnail @Sport.ToString().ToLowerInvariant()" role="img" aria-label="Recorded GPS track" viewBox="0 0 160 100">
+        <path d="@_path" stroke="white" fill="none" stroke-width="5" stroke-linejoin="round" />
+        <path d="@_path" stroke="currentColor" fill="none" stroke-width="3" stroke-linejoin="round" />
+        <circle cx="@_startX" cy="@_startY" r="4" fill="white" stroke="currentColor" stroke-width="2" />
+    </svg>
+}
+else
+{
+    <span class="track-thumbnail no-track" aria-label="No GPS track" title="No GPS track"><PaceIcon Name="pulse" /></span>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<TrackPoint>? Points { get; set; }
+    [Parameter] public SportKind Sport { get; set; }
+    private string? _path;
+    private string? _startX, _startY;
+
+    protected override void OnParametersSet()
+    {
+        _path = null;
+        if (Points is null) return;
+        var valid = Points.Where(p => p.Latitude is >= -90 and <= 90 && p.Longitude is >= -180 and <= 180).ToArray();
+        if (valid.Length < 2) return;
+
+        var north = valid.Max(p => p.Latitude!.Value);
+        var south = valid.Min(p => p.Latitude!.Value);
+        var stretch = Math.Cos((north + south) * Math.PI / 360);
+        var origin = valid[0].Longitude!.Value;
+        double X(TrackPoint p) => Math.IEEERemainder(p.Longitude!.Value - origin, 360) * stretch;
+        var left = valid.Min(X);
+        var width = valid.Max(X) - left;
+        var height = north - south;
+        if (width == 0 && height == 0) return;
+        var scale = Math.Min(140 / width, 80 / height);
+        string Px(TrackPoint point) => (80 + (X(point) - left - width / 2) * scale).ToString("0.#", CultureInfo.InvariantCulture);
+        string Py(TrackPoint point) => (50 + (north - point.Latitude!.Value - height / 2) * scale).ToString("0.#", CultureInfo.InvariantCulture);
+        _startX = Px(valid[0]);
+        _startY = Py(valid[0]);
+        var count = Math.Min(300, valid.Length);
+        _path = "M" + string.Join(" ", Enumerable.Range(0, count)
+            .Select(i => valid[(int)((long)i * (valid.Length - 1) / (count - 1))]).Select(p => $"{Px(p)} {Py(p)}"));
+    }
+}

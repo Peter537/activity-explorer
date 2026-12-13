@@ -7,9 +7,14 @@
 
 <PageTitle>Settings - Activity Explorer</PageTitle>
 <PageHeader Title="Settings" Summary="Data paths, watched folders, map privacy, and product information." />
-<p><a href="/mcp">MCP access, confirmations and approved file selections</a></p>
+<nav class="section-links" aria-label="Settings sections">
+    <a href="@(Navigation.Uri.Split('#')[0] + "#watched-folders")"><PaceIcon Name="refresh" /> Watched folders</a>
+    <a href="@(Navigation.Uri.Split('#')[0] + "#storage")"><PaceIcon Name="layers" /> Application data</a>
+    <a href="@(Navigation.Uri.Split('#')[0] + "#map-privacy")"><PaceIcon Name="map" /> Map privacy</a>
+    <a href="/mcp"><PaceIcon Name="plug" /> MCP access, confirmations and approved file selections</a>
+</nav>
 @if (_message is not null) { <div class="notice">@_message</div> }
-<section class="panel form-panel">
+<section id="watched-folders" class="panel form-panel">
     <div class="panel-heading"><h2>Watched folders</h2></div>
     <p class="muted">Activity Explorer copies stable supported files and never moves or deletes anything from watched folders. A periodic reconciliation catches missed filesystem events.</p>
     @if (ProfileState.Profiles.Count > 0)
@@ -26,9 +31,9 @@
     }
 </section>
 <section class="dashboard-grid">
-    <article class="panel"><span class="eyebrow">Private storage</span><h2>Application data</h2><dl class="settings-list"><dt>Root</dt><dd>@Paths.Root</dd><dt>Database</dt><dd>@Paths.DatabasePath</dd><dt>Originals</dt><dd>@Paths.OriginalsPath</dd><dt>Logs</dt><dd>@Paths.LogsPath</dd></dl></article>
+    <article class="panel"><span class="eyebrow">Private storage</span><h2 id="storage">Application data</h2><dl class="settings-list"><dt>Root</dt><dd>@Paths.Root</dd><dt>Database</dt><dd>@Paths.DatabasePath</dd><dt>Originals</dt><dd>@Paths.OriginalsPath</dd><dt>Logs</dt><dd>@Paths.LogsPath</dd></dl></article>
     <article class="panel">
-        <span class="eyebrow">Map privacy</span><h2>Online basemap</h2>
+        <span class="eyebrow">Map privacy</span><h2 id="map-privacy">Online basemap</h2>
         <p class="muted">Maps are blank by default and make no requests to external map hosts. Enabling OpenFreeMap applies globally; the provider receives the map area you view.</p>
         <label class="toggle"><input type="checkbox" checked="@(_mapMode == MapPrivacyMode.OpenFreeMap)" @onchange="ChangeMapMode" /><span>Enable OpenFreeMap on every map</span></label>
         @if (_mapMode == MapPrivacyMode.OpenFreeMap) { <p>&copy; OpenStreetMap contributors</p> }

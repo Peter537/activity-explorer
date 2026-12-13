@@ -6,7 +6,7 @@
 .segment-branch-metrics dt { font-size: .8rem; color: var(--muted); }
 .segment-branch-metrics dd { margin: 0; font-weight: 650; }
 .segment-branch-children { margin-top: 10px; }
-.segment-branch-children > summary { width: fit-content; cursor: pointer; padding: 6px 4px; color: var(--green); }
+.branch-toggle { font-size: .83rem; min-height: 34px; padding: 6px 10px; color: var(--green); }
 .segment-branch-children > ul { list-style: none; margin: 12px 0 0; padding-left: 16px; border-left: 2px solid var(--line); }
 @media (max-width: 767px) {
     .segment-branch-children > ul { padding-left: 10px; }

@@ -2,7 +2,7 @@
 @implements IDisposable
 @inject ProfileState ProfileState
 
-<a class="skip-link" href="#main-content">Skip to main content</a>
+<a class="skip-link" href="#main-content" @onclick="SkipToContent" @onclick:preventDefault>Skip to main content</a>
 <div class="app-shell" @onkeydown="HandleKeyDown">
     @if (_navigationOpen)
     {
@@ -10,21 +10,21 @@
     }
     <aside id="primary-navigation" class="@($"sidebar {(_navigationOpen ? "open" : string.Empty)}")"
            @onclick="CloseNavigationWithoutFocus">
-        <button class="nav-close" type="button" @ref="_closeButton" aria-label="Close navigation" @onclick="CloseNavigationAsync">&times;</button>
-        <a class="brand" href="/" aria-label="Activity Explorer dashboard">
-            <span class="brand-mark">AE</span>
-            <span><strong>Activity Explorer</strong><small>Local activity library</small></span>
+        <button class="nav-close" type="button" @ref="_closeButton" aria-label="Close navigation" @onclick="CloseNavigationAsync"><PaceIcon Name="close" Size="22" /></button>
+        <a class="brand" href="/" aria-label="Activity Explorer overview">
+            <svg class="logo" viewBox="0 0 36 32" width="35" height="31" aria-hidden="true"><path fill="currentColor" d="M0 29 15 3h7L7 29zm11 0L24 7l12 22h-8l-4-8-5 8z"/></svg>
+            <strong>Activity Explorer</strong>
         </a>
         <NavMenu />
-        <div class="privacy-chip"><span aria-hidden="true"></span> v0.1.0</div>
+        <div class="privacy-chip"><span aria-hidden="true"></span> Local library · v0.1.0</div>
     </aside>
     <div class="main-column">
         <header class="topbar">
             <button class="mobile-menu" type="button" @ref="_menuButton" @onclick="ToggleNavigationAsync"
-                    aria-label="Toggle navigation" aria-controls="primary-navigation" aria-expanded="@(_navigationOpen ? "true" : "false")">&#9776;</button>
+                    aria-label="Toggle navigation" aria-controls="primary-navigation" aria-expanded="@(_navigationOpen ? "true" : "false")"><PaceIcon Name="menu" Size="22" /></button>
             <label class="profile-picker">
-                <span>Viewing</span>
-                <select value="@SelectedValue" @onchange="SelectProfile" aria-label="Profile selector">
+                <PaceIcon Name="profiles" />
+                <select disabled="@(!_interactive)" value="@SelectedValue" @onchange="SelectProfile" aria-label="Profile selector">
                     <option value="">All profiles</option>
                     @foreach (var profile in ProfileState.Profiles)
                     {
@@ -32,16 +32,18 @@
                     }
                 </select>
             </label>
-            <a class="import-cta" href="/imports">Import files</a>
+            <a class="import-cta" href="/imports"><PaceIcon Name="up" />Import files</a>
         </header>
-        <main id="main-content" class="content" tabindex="-1">@Body</main>
+        <main @ref="_main" id="main-content" class="content" tabindex="-1">@Body</main>
     </div>
 </div>
 
 @code {
     private string SelectedValue => ProfileState.SelectedOwnerId?.ToString() ?? "";
+    private bool _interactive;
     private bool _navigationOpen;
-    private ElementReference _closeButton;
+    private ElementReference _closeButton, _main;
+    private async Task SkipToContent() => await _main.FocusAsync();
     private bool _focusCloseOnRender;
     private ElementReference _menuButton;
 
@@ -82,6 +84,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            _interactive = true;
+            StateHasChanged();
+        }
         if (!_focusCloseOnRender) return;
         _focusCloseOnRender = false;
         await _closeButton.FocusAsync();

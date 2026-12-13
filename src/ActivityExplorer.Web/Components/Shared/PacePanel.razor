@@ -1,0 +1,59 @@
+@inject IJSRuntime JS
+
+<button @ref="_trigger" class="button panel-trigger @(Help ? "info-trigger" : null)" type="button" aria-haspopup="dialog"
+        aria-controls="@_id" aria-label="@(Help ? Title : AccessibleLabel)" title="@(Help ? Title : null)" @onclick="Open">
+    <PaceIcon Name="@(Help ? "info" : Icon)" />
+    @if (!Help)
+    {
+        @(Label ?? Title)
+        @if (Count > 0) { <span class="panel-count">@Count</span> }
+    }
+</button>
+<dialog id="@_id" @ref="_dialog" class="pace-panel @(Help ? "help-panel" : "tool-drawer")"
+        aria-labelledby="@(_id + "-title")" closedby="any" @onclose="Dismiss">
+    <div class="drawer-header">
+        <h2 id="@(_id + "-title")">@Title</h2>
+        <button class="button close-panel" @ref="_close" type="button" aria-label="Close @Title" @onclick="CloseAsync" autofocus>
+            <PaceIcon Name="close" Size="20" />
+        </button>
+    </div>
+    <div class="drawer-body">
+        @if (!Lazy || _open) { @ChildContent }
+    </div>
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? AccessibleLabel { get; set; }
+    [Parameter] public bool Lazy { get; set; }
+    [Parameter] public string Icon { get; set; } = "rows";
+    [Parameter] public int Count { get; set; }
+    [Parameter] public bool Help { get; set; }
+    [Parameter] public EventCallback OnOpen { get; set; }
+    [Parameter] public EventCallback OnDismiss { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private readonly string _id = $"panel-{Guid.NewGuid():N}";
+    private ElementReference _dialog, _close, _trigger;
+
+    private bool _open;
+
+    private async Task Open()
+    {
+        _open = true;
+        var opening = OnOpen.InvokeAsync();
+        await JS.InvokeVoidAsync("paceLibrary.open", _dialog);
+        await opening;
+    }
+
+    private Task Dismiss()
+    {
+        _open = false;
+        return OnDismiss.InvokeAsync();
+    }
+
+    public async Task CloseAsync() => await JS.InvokeVoidAsync("paceLibrary.close", _dialog);
+    public ValueTask FocusTriggerAsync() => _trigger.FocusAsync();
+    public ValueTask FocusCloseAsync() => _close.FocusAsync();
+}

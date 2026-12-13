@@ -314,7 +314,7 @@ public sealed partial class BrowserRegressionTests
 
     private static async Task AssertMapFindingResponsiveAsync(IPage page, string name)
     {
-        var captures = Path.Combine(FindRepositoryRoot(), "artifacts", "map-finding-ui");
+        var captures = Path.Combine(CaptureRoot(FindRepositoryRoot()), "map-finding-ui");
         Directory.CreateDirectory(captures);
         foreach (var width in new[] { 320, 360, 375, 768, 1121, 1280, 1920 })
         {

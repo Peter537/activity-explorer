@@ -1,5 +1,6 @@
 @page "/activities"
-@implements IDisposable
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 @inject IActivityQueryService ActivitiesService
 @inject ProfileState ProfileState
 @using ActivityExplorer.Web.Components.Shared
@@ -8,25 +9,52 @@
 @inject IActivityOrganizationService Organization
 
 <PageTitle>Activities - Activity Explorer</PageTitle>
-<PageHeader Title="Activities" Summary="Search, filter, and inspect every imported activity." />
-@if (ProfileState.SelectedOwnerId is { } organizationOwner)
-{
-    <div class="organization-controls">
+<PageHeader Title="Activities">
+    <Actions>
+        @if (_result is not null && !ActionsBlocked && !HasImportScope)
+        {
+            <nav class="library-links" aria-label="Explore matching activities">
+                <a class="button" href="@SearchViewUrl("/map")" aria-label="Show matching activities on map"><PaceIcon Name="map" /> Map</a>
+                <a class="button" href="@SearchViewUrl("/")"><PaceIcon Name="bars" /> View progress</a>
+                <a class="button" href="@SearchViewUrl("/calendar")" aria-label="View in calendar"><PaceIcon Name="calendar" /> Calendar</a>
+            </nav>
+        }
+    </Actions>
+</PageHeader>
+<div class="organization-controls">
+    <div class="more-filters">
+        <PacePanel @ref="_filtersPanel" Title="More filters" Lazy="true" Icon="filter" Count="SecondaryFilterCount">
+            <form aria-label="Additional activity filters" @onsubmit="ApplyAdditionalFilters" @onsubmit:preventDefault>
+                <div class="filter-fields">
+                    <label><span>Power</span><select @bind="_power" @bind:after="FiltersChanged"><option value="">Any</option><option value="yes">Has power</option><option value="no">No power</option></select></label>
+                    <label><span>Device</span><input @bind="_device" @bind:event="oninput" @bind:after="FiltersChanged" placeholder="Device name" list="activity-device-options" /></label>
+                    <datalist id="activity-device-options">@foreach (var device in _filterOptions.Devices) { <option value="@device"></option> }</datalist>
+                    <ActivitySearchFields Value="_searchInput" Options="_filterOptions" Changed="FiltersChanged" />
+                </div>
+                <StatusMessage Message="@(_criteriaError ?? _tagError ?? _dateError)" IsError="true" />
+                <div class="drawer-actions">
+                    <button class="button" type="button" @onclick="ClearAdditionalFilters">Clear extra filters</button>
+                    <button class="button primary" type="submit" disabled="@(_busy || _dateError is not null || _tagError is not null || _criteriaError is not null)">Apply filters</button>
+                </div>
+            </form>
+        </PacePanel>
+    </div>
+    @if (ProfileState.SelectedOwnerId is { } organizationOwner)
+    {
         <SavedSearches @key="(organizationOwner, nameof(SavedSearches))" OwnerId="organizationOwner" Tags="_tags" Revision="_organizationRevision"
                        AppliedCriteria="AppliedSearchCriteria" Disabled="@(_busy || _loading || _batchEditing || _deleteConfirming)" OnOpen="criteria => OpenSavedSearch(organizationOwner, criteria)" />
         <TagManager @key="(organizationOwner, nameof(TagManager))" OwnerId="organizationOwner" Revision="_organizationRevision" Changed="() => OrganizationChanged(organizationOwner)" />
-    </div>
-}
-else
-{
-    <p class="muted">Select one profile to filter tags, use saved searches, or edit activities in bulk.</p>
-}
-<form class="filter-bar" aria-label="Activity filters" @onsubmit="Apply" @onsubmit:preventDefault>
+    }
+</div>
+<form class="filter-bar library-filters" aria-label="Activity filters" @onsubmit="Apply" @onsubmit:preventDefault>
     <label><span>Search</span><input @bind="_search" @bind:event="oninput" @bind:after="FiltersChanged" placeholder="Title or notes" /></label>
     <label><span>Sport</span><select @bind="_sport" @bind:after="FiltersChanged"><option value="">All sports</option>@foreach (var sport in Format.Sports) { <option value="@sport">@sport</option> }</select></label>
     <ReportingDateFilter Value="_dates" Periods="_periods" Error="@_dateError" Changed="FiltersChanged" />
     <label><span>Tag presence</span><select @bind="_searchInput.TagPresence" @bind:after="FiltersChanged"><option value="any">Any tag presence</option><option value="tagged">Tagged</option><option value="untagged">Untagged</option></select></label>
-    @if (ProfileState.SelectedOwnerId.HasValue)
+    <label><span>Sort</span><select @bind="_sort" @bind:after="SortChanged"><option value="start-desc">Newest</option><option value="start-asc">Oldest</option><option value="distance-desc">Longest</option><option value="distance-asc">Shortest</option><option value="duration-desc">Most time</option><option value="elevation-desc">Most elevation</option></select></label>
+    <button class="button primary" type="submit" disabled="@(_busy || _dateError is not null || _tagError is not null || _criteriaError is not null)">Apply filters</button>
+    <button class="button" type="button" disabled="@_busy" @onclick="Reset">Reset</button>
+    @if (ProfileState.SelectedOwnerId.HasValue && (_tags.Count > 0 || _tagIds.Count > 0 || _excludedTagIds.Count > 0))
     {
         <div class="tag-filter">
             <label><span>Tag matching</span><select @bind="_searchInput.TagMode" @bind:after="FiltersChanged"><option value="any">Match any selected tag</option><option value="all">Match all selected tags</option></select></label>
@@ -34,18 +62,6 @@ else
             <TagPicker Tags="_tags" SelectedIds="_excludedTagIds" Changed="ExcludedTagsChanged" Label="Exclude tags" Disabled="_busy" />
         </div>
     }
-    <details class="more-filters" open="@HasSecondaryFilters">
-        <summary>More filters <span class="filter-count">@SecondaryFilterCount active</span></summary>
-        <div class="filter-fields">
-            <label><span>Power</span><select @bind="_power" @bind:after="FiltersChanged"><option value="">Any</option><option value="yes">Has power</option><option value="no">No power</option></select></label>
-            <label><span>Device</span><input @bind="_device" @bind:event="oninput" @bind:after="FiltersChanged" placeholder="Device name" list="activity-device-options" /></label>
-            <datalist id="activity-device-options">@foreach (var device in _filterOptions.Devices) { <option value="@device"></option> }</datalist>
-            <ActivitySearchFields Value="_searchInput" Options="_filterOptions" Changed="FiltersChanged" />
-        </div>
-    </details>
-    <label><span>Sort</span><select @bind="_sort" @bind:after="SortChanged"><option value="start-desc">Newest</option><option value="start-asc">Oldest</option><option value="distance-desc">Longest</option><option value="distance-asc">Shortest</option><option value="duration-desc">Most time</option><option value="elevation-desc">Most elevation</option></select></label>
-    <button class="button primary" type="submit" disabled="@(_busy || _dateError is not null || _tagError is not null || _criteriaError is not null)">Apply filters</button>
-    <button class="button" type="button" disabled="@_busy" @onclick="Reset">Reset</button>
 </form>
 
 <StatusMessage Message="@_tagError" IsError="true" />
@@ -86,14 +102,6 @@ else if (_tagError is not null)
         <div><dt>Moving time</dt><dd>@Format.Duration(_result.Totals.MovingSeconds)</dd></div>
         <div><dt>Ascent</dt><dd>@($"{_result.Totals.ElevationMeters:N0} m")</dd></div>
     </dl>
-    @if (!ActionsBlocked && !HasImportScope)
-    {
-        <nav class="filter-bar" aria-label="Explore matching activities">
-            <a class="button" href="@SearchViewUrl("/map")">Show matching activities on map</a>
-            <a class="button" href="@SearchViewUrl("/")">View progress</a>
-            <a class="button" href="@SearchViewUrl("/calendar")">View in calendar</a>
-        </nav>
-    }
 }
 
 @if (_result?.Total == 0)
@@ -140,24 +148,35 @@ else if (_result is not null)
                                     ScopeDescription="@deletion.ScopeDescription" Busy="@_busy"
                                     OnConfirm="ConfirmDelete" OnCancel="CancelDelete" />
     }
-    <section class="panel flush">
+    <div class="library-layout">
+    <section class="panel flush library-table">
+        <div class="library-sort" aria-label="Sort activities by date, distance, time or ascent. Rowing shows average power in the ascent column.">
+            @foreach (var (key, label) in Columns)
+            {
+                var active = _sort.StartsWith(key, StringComparison.Ordinal);
+                <button type="button" disabled="@(ActionsBlocked || _deleteConfirming || _batchEditing)"
+                        @onclick="() => SortBy(key)" class="@(active ? "sorted" : "")">
+                    @label @(active ? (_sort.EndsWith("asc", StringComparison.Ordinal) ? "↑" : "↓") : "")
+                </button>
+            }
+        </div>
         <div class="activity-list">
         @foreach (var activity in _result.Items)
         {
-            <div class="activity-selection-row">
+            <div @key="activity.Id" id="@($"row-{activity.Id}")" class="activity-selection-row @((_desktop || _sheet) && PreviewItem?.Id == activity.Id ? "previewing" : "")">
                 <label class="activity-selector">
                     <input type="checkbox" checked="@_selected.ContainsKey(activity.Id)" disabled="@(ActionsBlocked || _deleteConfirming || _batchEditing)"
                            @onchange="eventArgs => SetSelected(activity, eventArgs.Value is true)" />
                     <span class="visually-hidden">Select @activity.Title recorded @LocalStart(activity).ToString("g")</span>
                 </label>
                 <a class="activity-row" href="@($"/activities/{activity.Id}")">
-                    <span class="sport-icon @activity.Sport.ToString().ToLowerInvariant()" aria-hidden="true">@activity.Sport.ToString()[0]</span>
-                    <span class="activity-title"><strong>@activity.Title</strong><small>@activity.OwnerName - @LocalStart(activity).ToString("g") @if (activity.DeviceName is not null) { <text>- @activity.DeviceName</text> }</small>
+                    <span class="sport-icon @activity.Sport.ToString().ToLowerInvariant()" aria-hidden="true"><PaceIcon Name="@activity.Sport.ToString()" Size="20" /></span>
+                    <span class="activity-title"><strong>@activity.Title</strong><small>@activity.Sport · @LocalStart(activity).ToString("g") · @activity.OwnerName @if (activity.DeviceName is not null) { <text>- @activity.DeviceName</text> }</small>
                         @if (activity.Tags.Count > 0) { <span class="activity-tags" aria-label="Tags">@foreach (var tag in activity.Tags) { <span>@tag.Name</span> }</span> }
                     </span>
                     <span><strong>@Format.Distance(activity.DistanceMeters)</strong><small>distance</small></span>
                     <span><strong>@Format.Duration(activity.MovingSeconds)</strong><small>moving</small></span>
-                    @if (activity.Sport == SportKind.Rowing)
+                    @if (activity.Sport == SportKind.Rowing && _sort != "elevation-desc")
                     {
                         <span><strong>@(activity.AveragePowerWatts.HasValue ? $"{activity.AveragePowerWatts:N0} W" : "--")</strong><small>average power</small></span>
                     }
@@ -165,12 +184,31 @@ else if (_result is not null)
                     {
                         <span><strong>@($"{activity.ElevationMeters:N0} m")</strong><small>elevation</small></span>
                     }
-                    <span class="row-arrow">&rarr;</span>
                 </a>
+                <button type="button" class="preview-button" title="Preview activity" aria-label="@($"Preview {activity.Title}")"
+                        aria-pressed="@((_desktop || _sheet) && PreviewItem?.Id == activity.Id ? "true" : "false")" @onclick="() => Preview(activity.Id)">
+                    <PaceIcon Name="preview" />
+                </button>
             </div>
         }
         </div>
     </section>
+    @if (PreviewItem is { } item)
+    {
+        @if (_sheet)
+        {
+            <dialog class="preview-sheet" @ref="_dialog" aria-label="Activity preview" @onclose="CloseSheet">
+                <ActivityPreview @key="(item.Id, item.MutationVersion)" Item="item" LocalStart="LocalStart(item)" Sheet="true" />
+            </dialog>
+        }
+        else if (_desktop)
+        {
+            <aside class="preview-dock">
+                <ActivityPreview @key="(item.Id, item.MutationVersion)" Item="item" LocalStart="LocalStart(item)" />
+            </aside>
+        }
+    }
+    </div>
     <nav class="pager" aria-label="Activity pages">
         <button type="button" disabled="@(_result.Page <= 1 || ActionsBlocked || _batchEditing || _deleteConfirming)" @onclick="Previous">Previous</button>
         <span>Page @_result.Page of @_result.TotalPages</span>
@@ -179,6 +217,61 @@ else if (_result is not null)
 }
 
 @code {
+    private static readonly (string Key, string Label)[] Columns =
+        [("start", "Date"), ("distance", "Distance"), ("duration", "Time"), ("elevation", "Ascent")];
+    private DotNetObjectReference<Activities>? _layoutReference;
+    private Guid? _previewId;
+    private bool _sheet, _openSheet, _restore, _desktop;
+    private ElementReference _dialog;
+    private ActivitySummary? PreviewItem => _result?.Items.FirstOrDefault(x => x.Id == _previewId) ?? _result?.Items.FirstOrDefault();
+
+    private Task SortBy(string key)
+    {
+        if (ActionsBlocked || _batchEditing || _deleteConfirming) return Task.CompletedTask;
+        _sort = (key is "start" or "distance" && _sort == key + "-desc") ? key + "-asc" : key + "-desc";
+        SortChanged();
+        return Apply();
+    }
+
+    private void Preview(Guid id)
+    {
+        _previewId = id;
+        _sheet = _openSheet = !_desktop;
+    }
+
+    private void CloseSheet() => _sheet = false;
+
+    [JSInvokable]
+    public void LayoutChanged(bool desktop)
+    {
+        _desktop = desktop;
+        if (desktop) _sheet = _openSheet = false;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _layoutReference = DotNetObjectReference.Create(this);
+            _desktop = await JS.InvokeAsync<bool>("paceLibrary.observeLayout", _layoutReference);
+        }
+        if (_restore && _result is not null)
+        {
+            _restore = false;
+            if (Guid.TryParse(await JS.InvokeAsync<string?>("paceLibrary.restore"), out var id))
+            {
+                _previewId = id;
+            }
+            StateHasChanged();
+        }
+        if (_openSheet && _sheet)
+        {
+            _openSheet = false;
+            await JS.InvokeVoidAsync("paceLibrary.open", _dialog);
+        }
+    }
+
     [Parameter, SupplyParameterFromQuery(Name = "q")] public string? QuerySearch { get; set; }
     [Parameter, SupplyParameterFromQuery(Name = "sport")] public string? QuerySport { get; set; }
     [Parameter, SupplyParameterFromQuery(Name = "from")] public string? QueryFrom { get; set; }
@@ -246,7 +339,8 @@ else if (_result is not null)
     private bool HasSecondaryFilters => SecondaryFilterCount > 0;
     private int SecondaryFilterCount => SearchExtraCount + new[] { !string.IsNullOrWhiteSpace(_power), !string.IsNullOrWhiteSpace(_device) }.Count(value => value);
     private bool? HasPower => _power switch { "yes" => true, "no" => false, _ => null };
-    private bool HasFilters => HasImportScope || !string.IsNullOrWhiteSpace(_search) || !string.IsNullOrWhiteSpace(_sport) || HasSecondaryFilters || _dates.Period != "all-time" || _tagIds.Count > 0;
+    private bool HasFilters => HasImportScope || !string.IsNullOrWhiteSpace(_search) || !string.IsNullOrWhiteSpace(_sport) || HasSecondaryFilters || _dates.Period != "all-time" ||
+        _tagIds.Count > 0 || _excludedTagIds.Count > 0 || _searchInput.TagPresence != "any" || _searchInput.TagMode != "any";
     private bool ActionsBlocked => _busy || _loading || _dirty || _queryFailed || _dateError is not null || _tagError is not null || _criteriaError is not null || _importError is not null;
     private ActivityFilter CurrentFilter() => new(ProfileState.SelectedOwnerId, Sport, _dates.Selection.From, _dates.Selection.To,
         _search, HasPower, _device, Page: _page, Sort: _sort, Period: _dates.Selection.Preset, AsOfUtc: _asOfUtc, TagIds: _tagIds, Criteria: CurrentCriteria(), ImportBatchId: _importScope?.BatchId);
@@ -292,6 +386,8 @@ else if (_result is not null)
             if (!_periods.OrderBy(period => period.OwnerId).SequenceEqual((result.EffectiveFilter.ResolvedPeriods ?? []).OrderBy(period => period.OwnerId)))
                 ClearSelectionAndConfirmation();
             _result = result;
+            _sheet = false;
+            _restore = true;
             _periods = result.EffectiveFilter.ResolvedPeriods ?? [];
             _dirty = _sortOnly = false;
             if (_page > result.TotalPages)
@@ -319,6 +415,22 @@ else if (_result is not null)
         {
             if (revision == _revision) { _loading = false; _loadCancellation = null; }
         }
+    }
+
+    private PacePanel _filtersPanel = default!;
+    private void ClearAdditionalFilters()
+    {
+        _power = _device = "";
+        _searchInput = new() { TagMode = _searchInput.TagMode, TagPresence = _searchInput.TagPresence };
+        _criteriaQueryError = null;
+        FiltersChanged();
+    }
+
+    private async Task ApplyAdditionalFilters()
+    {
+        if (_busy || !ValidateDates() || !ValidateCriteria() || !ValidateTagFilter()) return;
+        await _filtersPanel.CloseAsync();
+        await Apply();
     }
 
     private Task Apply() { if (_busy || _dateError is not null || !ValidateCriteria() || !ValidateTagFilter()) return Task.CompletedTask; ClearSelectionAndConfirmation(); _page = 1; return NavigateOrLoadAsync(_sortOnly); }
@@ -508,5 +620,14 @@ else if (_result is not null)
         await NavigateOrLoadAsync();
         StateHasChanged();
     });
-    public void Dispose() { ProfileState.Changed -= ProfileChanged; _revision++; _loadCancellation?.Cancel(); }
+    public async ValueTask DisposeAsync()
+    {
+        ProfileState.Changed -= ProfileChanged;
+        _revision++;
+        _loadCancellation?.Cancel();
+        if (_layoutReference is null) return;
+        try { await JS.InvokeVoidAsync("paceLibrary.disconnect"); }
+        catch (JSDisconnectedException) { }
+        finally { _layoutReference.Dispose(); }
+    }
 }

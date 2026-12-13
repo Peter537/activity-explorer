@@ -9,7 +9,7 @@ public sealed record DashboardQuery(
     Guid? OwnerId = null, SportKind? Sport = null, ReportingDateSelection? Period = null,
     PeriodComparison Comparison = PeriodComparison.PriorYear,
     TrendGranularity Granularity = TrendGranularity.Monthly, DateTimeOffset? AsOfUtc = null,
-    ActivityCriteria? Criteria = null);
+    ActivityCriteria? Criteria = null, bool IncludeVisuals = false);
 
 public sealed record ReportingTotals(
     int ActivityCount, double DistanceMeters, double MovingSeconds, double ElevationMeters, int ActiveDays)
@@ -17,7 +17,10 @@ public sealed record ReportingTotals(
     public static ReportingTotals Empty { get; } = new(0, 0, 0, 0, 0);
 }
 
-public sealed record ReportingBucket(DateOnly Start, DateOnly End, ReportingTotals Totals);
+public sealed record ReportingBucket(DateOnly Start, DateOnly End, ReportingTotals Totals)
+{
+    public IReadOnlyList<SportTotal> Sports { get; init; } = [];
+}
 
 public sealed record DashboardSummary(
     ReportingTotals Totals, ReportingTotals? ComparisonTotals, string? ComparisonUnavailableReason,
@@ -26,18 +29,25 @@ public sealed record DashboardSummary(
     IReadOnlyList<ActivitySummary> Recent, IReadOnlyList<PersonalRecord> Highlights,
     IReadOnlyList<NamedTotal> Devices, IReadOnlyList<NamedTotal> Gear, bool HasAnyActivities)
 {
+    public IReadOnlyList<ReportingBucket> DailyTrend { get; init; } = [];
+    public IReadOnlyDictionary<Guid, IReadOnlyList<TrackPoint>> RecentTracks { get; init; } = new Dictionary<Guid, IReadOnlyList<TrackPoint>>();
     public bool HighlightsPending { get; init; }
 }
 
 public sealed record TrainingCalendarQuery(
     Guid? OwnerId = null, SportKind? Sport = null, DateOnly? Month = null, DateTimeOffset? AsOfUtc = null,
-    ActivityCriteria? Criteria = null);
+    ActivityCriteria? Criteria = null, bool FullYear = false);
 
 public sealed record TrainingCalendarDay(DateOnly Date, ReportingTotals Totals, IReadOnlyList<SportTotal> Sports);
 
 public sealed record TrainingCalendarSummary(
     DateOnly Month, ReportingTotals Totals, IReadOnlyList<ResolvedOwnerPeriod> Periods,
-    IReadOnlyList<TrainingCalendarDay> Days, IReadOnlyList<ReportingBucket> Weeks);
+    IReadOnlyList<TrainingCalendarDay> Days, IReadOnlyList<ReportingBucket> Weeks)
+{
+    // Full-year charts keep the same reference scale when an individual sport is selected.
+    public double PeakDailyDistance { get; init; }
+    public double PeakDailyMovingTime { get; init; }
+}
 
 public static class ReportingProgress
 {

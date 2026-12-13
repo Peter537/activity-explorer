@@ -1,4 +1,21 @@
-.current-goal + .current-goal { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px; }
-.goal-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; margin-bottom: 8px; }
-.goal-heading h3 { margin: 0; overflow-wrap: anywhere; }
-.goal-heading > span { color: var(--muted); }
+.current-goals {
+    align-self: stretch;
+    min-height: 338px;
+    background: #e1f3e8 url("forest.svg") no-repeat bottom center / 100% 132px;
+    border-color: #cee6d9;
+    color: #123f32;
+    padding-bottom: 133px;
+}
+.panel-heading { margin-bottom: 7px; gap: 8px; }
+.panel-heading a { padding: 6px; }
+.muted { font-size: .83rem; color: #426458; margin-bottom: 14px; }
+.goal-invitation h3 { font-size: 1.48rem; margin-bottom: 6px; }
+.goal-invitation p { margin-bottom: 15px; }
+.goal-heading { display: flex; gap: 5px 12px; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
+.goal-heading h3 { margin: 0; }
+.goal-heading span { font-size: .83rem; }
+.current-goal ::deep .goal-amounts strong { font-size: 1.6rem; }
+.goal-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-size: .85rem; }
+.goal-controls button { padding: 6px 10px; min-height: 34px; }
+.goal-track { display: flex; overflow-x: auto; gap: 14px; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+.current-goal { flex: 0 0 100%; scroll-snap-align: start; padding: 5px; min-width: 0; overflow-wrap: anywhere; }

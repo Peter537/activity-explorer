@@ -9,11 +9,6 @@
 .attempt-key::before { content: ""; width: 7px; height: 7px; border: 2px solid var(--green); border-radius: 50%; }
 .best-key::before { content: ""; width: 20px; border-top: 3px solid #24568a; }
 .benchmark-progress-chart .chart-x-axis .chart-axis-value { display: block; white-space: normal; }
-.chart-accessible-values label { display: grid; gap: 8px; margin: 18px 0 8px; }
-.chart-exact-output { overflow-wrap: anywhere; }
-.chart-exact-output a { min-height: 24px; }
-.history-details { margin-top: 18px; }
-.history-details summary { width: fit-content; cursor: pointer; min-height: 32px; padding: 6px 0; font-weight: 600; }
 .history-table-wrap { overflow-x: auto; }
 .history-table { width: 100%; border-collapse: collapse; font-size: .88rem; text-align: left; }
 .history-table caption { text-align: left; padding: 12px 0; color: var(--muted); }
@@ -23,7 +18,7 @@
 .history-table tbody tr:hover, .history-table tbody tr:focus-within { background: #f4f8f6; }
 .history-table td { font-variant-numeric: tabular-nums; }
 .history-table a { display: inline-block; min-height: 24px; color: #0e644f; text-underline-offset: 3px; }
-a:focus-visible, summary:focus-visible, input:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+a:focus-visible, input:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 @media (max-width: 900px) {
     .history-table-wrap { overflow: visible; }
     .history-table, .history-table tbody { display: block; }

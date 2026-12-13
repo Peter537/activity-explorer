@@ -90,7 +90,7 @@ public partial class Activities
         _searchInput.MinDistance.Length > 0, _searchInput.MaxDistance.Length > 0,
         _searchInput.MinMoving.Length > 0, _searchInput.MaxMoving.Length > 0,
         _searchInput.MinAscent.Length > 0, _searchInput.MaxAscent.Length > 0,
-        _searchInput.TagMode != "any", _searchInput.TagPresence != "any", _excludedTagIds.Count > 0
+        _searchInput.TextMode != "words"
     }.Count(value => value);
 
     private void ExcludedTagsChanged(IReadOnlyList<Guid> ids)

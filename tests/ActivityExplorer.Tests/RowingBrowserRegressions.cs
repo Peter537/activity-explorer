@@ -67,7 +67,7 @@ public sealed partial class BrowserRegressionTests
             var pace = page.Locator(".time-series-chart[data-unit='min/500 m']");
             await Assertions.Expect(pace).ToBeVisibleAsync();
             Assert.Contains("3:20 /500 m", await page.Locator("main").InnerTextAsync(), StringComparison.Ordinal);
-            await pace.Locator(".chart-accessible-values > summary").ClickAsync();
+            await Assertions.Expect(pace.Locator("details")).ToHaveCountAsync(0);
             await pace.GetByRole(AriaRole.Slider).FocusAsync();
             await pace.GetByRole(AriaRole.Slider).PressAsync("ArrowRight");
             Assert.Contains("min/500 m", await pace.GetByRole(AriaRole.Slider).GetAttributeAsync("aria-valuetext"), StringComparison.Ordinal);

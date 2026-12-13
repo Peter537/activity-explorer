@@ -98,6 +98,9 @@ public sealed partial class BrowserRegressionTests
             await slider.FocusAsync();
             await slider.PressAsync("End");
             await Assertions.Expect(view.Locator(".comparison-location")).ToContainTextAsync("+25");
+            await Assertions.Expect(view.Locator(".comparison-gap .chart-tooltip.visible")).ToContainTextAsync("+25");
+            await slider.PressAsync("Escape");
+            await Assertions.Expect(view.Locator(".chart-tooltip.visible")).ToHaveCountAsync(0);
             await Assertions.Expect(view.Locator("[data-inspection-value='baseline-elapsed']")).ToContainTextAsync("200");
             await Assertions.Expect(view.Locator("[data-inspection-value='comparison-elapsed']")).ToContainTextAsync("225");
             var plot = view.Locator("[data-comparison-metric='0'] .comparison-plot");
@@ -106,6 +109,7 @@ public sealed partial class BrowserRegressionTests
             Assert.NotNull(bounds);
             await page.Mouse.MoveAsync(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
             await Assertions.Expect(view.Locator(".comparison-location")).ToContainTextAsync("−25");
+            await Assertions.Expect(view.Locator(".comparison-gap .chart-tooltip.visible")).ToContainTextAsync("−25");
             var middleDistance = await view.GetAttributeAsync("data-inspection-distance");
             await Assertions.Expect(map).ToHaveAttributeAsync("data-comparison-distance", middleDistance!);
             await page.Touchscreen.TapAsync(bounds.X + bounds.Width * 0.75f, bounds.Y + bounds.Height / 2);
@@ -113,7 +117,7 @@ public sealed partial class BrowserRegressionTests
             Assert.Equal(mapId, await map.GetAttributeAsync("id"));
             Assert.Equal(0, await page.EvaluateAsync<int>("window.comparisonFits"));
 
-            var captures = Path.Combine(root, "artifacts", "comparison-ui");
+            var captures = Path.Combine(CaptureRoot(root), "comparison-ui");
             Directory.CreateDirectory(captures);
             foreach (var width in new[] { 320, 360, 375, 768, 1121, 1280, 1920 })
             {
@@ -166,17 +170,29 @@ public sealed partial class BrowserRegressionTests
                     .Select(effort => effort.ActivityId).SingleAsync();
                 originalPayload = await db.ActivityStreams.Where(stream => stream.ActivityId == damagedActivityId)
                     .Select(stream => stream.CompressedPayload).SingleAsync();
-                await db.ActivityStreams.Where(stream => stream.ActivityId == damagedActivityId)
-                    .ExecuteUpdateAsync(update => update.SetProperty(stream => stream.CompressedPayload, new byte[] { 1, 2, 3 }));
             }
+            await SetComparisonFixturePayloadAsync([1, 2, 3]);
             await page.ReloadAsync(new() { WaitUntil = WaitUntilState.NetworkIdle });
             await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Retry comparison", Exact = true })).ToBeVisibleAsync();
             await Assertions.Expect(page.Locator(".effort-table tbody tr")).ToHaveCountAsync(5);
             await Assertions.Expect(baseline).ToHaveValueAsync(seed.BaselineEffortId.ToString());
             await Assertions.Expect(view).ToHaveCountAsync(0);
-            await using (var db = new ExplorerDbContext(dataOptions))
+            await SetComparisonFixturePayloadAsync(originalPayload);
+
+            async Task SetComparisonFixturePayloadAsync(byte[] payload)
+            {
+                // Simulate unreadable storage for an already published effort. A normal stream edit
+                // invalidates all efforts and exercises the pending state before decoding can run.
+                await using var db = new ExplorerDbContext(dataOptions);
+                await using var transaction = await db.Database.BeginTransactionAsync();
                 await db.ActivityStreams.Where(stream => stream.ActivityId == damagedActivityId)
-                    .ExecuteUpdateAsync(update => update.SetProperty(stream => stream.CompressedPayload, originalPayload));
+                    .ExecuteUpdateAsync(update => update.SetProperty(stream => stream.CompressedPayload, payload));
+                var generation = await ProjectionVersions.ReadActivityGenerationAsync(db, seed.OwnerId, CancellationToken.None);
+                await db.SegmentProjectionVersions.Where(state => db.Segments.Any(segment =>
+                        segment.Id == state.SegmentId && segment.OwnerId == seed.OwnerId))
+                    .ExecuteUpdateAsync(update => update.SetProperty(state => state.PublishedActivityGeneration, generation));
+                await transaction.CommitAsync();
+            }
             await page.GetByRole(AriaRole.Button, new() { Name = "Retry comparison", Exact = true }).ClickAsync();
             await Assertions.Expect(view).ToHaveAttributeAsync("data-comparison-bound", "true");
             await Assertions.Expect(view.Locator(".comparison-total strong")).ToHaveTextAsync("+25 s");

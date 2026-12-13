@@ -33,7 +33,8 @@ window.segmentComparison = (() => {
         const listeners = [];
         const listen = (element, name, handler) => { element.addEventListener(name, handler); listeners.push([element, name, handler]); };
         const plots = Array.from(root.querySelectorAll("[data-comparison-metric]")).map(panel => ({
-            panel, metric: Number(panel.dataset.comparisonMetric), svg: panel.querySelector(".comparison-plot")
+            metric: Number(panel.dataset.comparisonMetric), svg: panel.querySelector(".comparison-plot"),
+            tooltip: panel.querySelector(".chart-tooltip")
         })).filter(plot => plot.svg);
         const location = root.querySelector(".comparison-location");
         const output = (name, value) => { root.querySelector(`[data-inspection-value="${name}"]`).textContent = value; };
@@ -49,7 +50,8 @@ window.segmentComparison = (() => {
             group.comparisonInspection = detail;
             group.dispatchEvent(new CustomEvent(eventName, { detail }));
         };
-        const show = (index, announce = true) => {
+        const hideReadings = () => plots.forEach(plot => plot.tooltip.classList.remove("visible"));
+        const show = (index, announce = true, inspecting = true) => {
             index = Math.max(0, Math.min(data.samples.length - 1, index));
             const sample = data.samples[index];
             slider.value = String(index);
@@ -57,14 +59,21 @@ window.segmentComparison = (() => {
             const text = `${distance(sample.distanceMeters)} · Time difference ${signed(sample.deltaSeconds)}`;
             location.setAttribute("aria-live", announce ? "polite" : "off");
             location.textContent = text;
+            const readings = {};
             for (const side of ["baseline", "comparison"]) {
                 const value = sample[side];
                 output(`${side}-elapsed`, `${number(value.elapsedSeconds, 3)} s`);
-                output(`${side}-speed`, speed(value.speedMetersPerSecond, data.sport));
-                output(`${side}-heart`, sensor(value.heartRate, "bpm"));
-                output(`${side}-power`, sensor(value.powerWatts, "W"));
+                const values = [signed(sample.deltaSeconds), speed(value.speedMetersPerSecond, data.sport),
+                    sensor(value.heartRate, "bpm"), sensor(value.powerWatts, "W")];
+                readings[side] = values;
+                output(`${side}-speed`, values[1]);
+                output(`${side}-heart`, values[2]);
+                output(`${side}-power`, values[3]);
             }
             for (const plot of plots) {
+                plot.tooltip.textContent = plot.metric === 0 ? text :
+                    `${distance(sample.distanceMeters)} · Baseline ${readings.baseline[plot.metric]} · Comparison ${readings.comparison[plot.metric]}`;
+                plot.tooltip.classList.toggle("visible", inspecting);
                 const x = 800 * sample.distanceMeters / Math.max(data.distance, 1e-9);
                 const cursor = plot.svg.querySelector(".comparison-cursor");
                 cursor.setAttribute("x1", String(x));
@@ -106,12 +115,18 @@ window.segmentComparison = (() => {
             };
             listen(plot.svg, "pointermove", point);
             listen(plot.svg, "pointerdown", point);
+            listen(plot.svg, "pointerleave", event => {
+                if (event.pointerType !== "touch" && document.activeElement !== slider) hideReadings();
+            });
         }
         listen(slider, "input", () => show(Number(slider.value)));
         listen(slider, "focus", () => show(Number(slider.value)));
+        listen(slider, "blur", hideReadings);
+        listen(slider, "keydown", event => { if (event.key === "Escape") hideReadings(); });
+        listen(document, "pointerdown", event => { if (!root.contains(event.target)) hideReadings(); });
         root.dataset.comparisonBound = "true";
         bindings.set(id, { root, listeners, dispatch });
-        show(0, false);
+        show(0, false, false);
     }
 
     function unbind(id) {

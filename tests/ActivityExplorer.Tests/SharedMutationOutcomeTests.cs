@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Components.RenderTree;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 
 namespace ActivityExplorer.Tests;
 
@@ -85,7 +86,7 @@ public sealed class SharedMutationOutcomeTests
                 () => Task.FromException(new InvalidOperationException("Synthetic refresh failure")))
         }, async (component, html) =>
         {
-            await InvokeEventAsync(component, "ToggleEditorAsync");
+            await InvokeEventAsync(component, "BeginEdit");
             await InvokeEventAsync(component, "SaveAsync");
             Assert.Equal(1, organization.SetTagCalls);
             Assert.Contains("Activity tags were saved", html(), StringComparison.Ordinal);
@@ -145,6 +146,7 @@ public sealed class SharedMutationOutcomeTests
 
     private static IServiceCollection ComponentServices(OrganizationStub organization) =>
         new ServiceCollection().AddLogging()
+            .AddSingleton<IJSRuntime>(new PanelRuntime())
             .AddSingleton<IActivityOrganizationService>(organization)
             .AddSingleton<NavigationManager>(new TestNavigationManager());
 
@@ -168,7 +170,10 @@ public sealed class SharedMutationOutcomeTests
 
         public Task DispatchAsync(int id, string element, string eventName, EventArgs args, string? label = null)
         {
-            var frames = GetCurrentRenderTreeFrames(id);
+            var root = GetCurrentRenderTreeFrames(id);
+            var drawer = Assert.Single(root.Array.Take(root.Count), frame =>
+                frame.FrameType == RenderTreeFrameType.Component && frame.ComponentType == typeof(PacePanel));
+            var frames = GetCurrentRenderTreeFrames(drawer.ComponentId);
             var controls = Enumerable.Range(0, frames.Count).Where(index =>
                 frames.Array[index].FrameType == RenderTreeFrameType.Element &&
                 frames.Array[index].ElementName == element);
@@ -202,6 +207,18 @@ public sealed class SharedMutationOutcomeTests
             var component = (IComponent)Activator.CreateInstance(componentType)!;
             Components.Add(component);
             return component;
+        }
+    }
+
+    private sealed class PanelRuntime : IJSRuntime
+    {
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args) =>
+            InvokeAsync<T>(identifier, CancellationToken.None, args);
+
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args)
+        {
+            Assert.Equal("paceLibrary.close", identifier);
+            return ValueTask.FromResult(default(T)!);
         }
     }
 

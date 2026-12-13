@@ -27,7 +27,7 @@
                     <div class="chart-heading"><h3>@chart.Title</h3><span>@chart.Unit</span></div>
                     @if (!chart.HasValues)
                     {
-                        <p class="muted comparison-empty">@(chart.Metric == 1 && HasStoppedSpeed ? "Pace is undefined while stopped. Inspect recorded zero speed in the values table." : "Not recorded in either effort.")</p>
+                        <p class="muted comparison-empty">@(chart.Metric == 1 && HasStoppedSpeed ? "Pace is undefined while stopped. Recorded speed is zero." : "Not recorded in either effort.")</p>
                     }
                     else
                     {
@@ -38,7 +38,12 @@
                                     <span>@tick.Label</span>
                                 }
                             </div>
-                            <svg viewBox="0 0 800 180" preserveAspectRatio="none" class="comparison-plot" role="img" aria-label="@($"{chart.Title} by segment distance. Inspect values using the distance slider below.")">
+                            @if (chart.Metric == 0)
+                            {
+                                <input class="comparison-inspector plot-input" type="range" min="0" max="@(_inspectionSamples.Count - 1)" value="0"
+                                       aria-label="Segment distance" aria-description="Arrow keys update both efforts and the map." />
+                            }
+                            <svg viewBox="0 0 800 180" preserveAspectRatio="none" class="comparison-plot" role="img" aria-label="@($"{chart.Title} by segment distance.")">
                                 @foreach (var tick in chart.Scale.Ticks)
                                 {
                                     <line class="chart-gridline" x1="0" x2="800" y1="@Invariant(tick.Position)" y2="@Invariant(tick.Position)" />
@@ -55,6 +60,7 @@
                                 <circle class="comparison-marker baseline" cx="0" cy="0" r="4" visibility="hidden" />
                                 <circle class="comparison-marker compared" cx="0" cy="0" r="4" visibility="hidden" />
                             </svg>
+                            <output class="chart-tooltip" aria-hidden="true"></output>
                         </div>
                         <div class="comparison-x-axis" aria-hidden="true"><span>0 m</span><span>@Format.Distance(_distance / 2)</span><span>@Format.Distance(_distance)</span></div>
                     }
@@ -63,10 +69,7 @@
             }
         </div>
         <section class="panel comparison-inspection" aria-labelledby="@($"{_id}-inspect")">
-            <h3 id="@($"{_id}-inspect")">Inspect both efforts</h3>
-            <p id="@($"{_id}-help")" class="muted">Point to or touch a chart, or use the slider and arrow keys. Values at a pause show departure time. Missing sensor readings appear as gaps.</p>
-            <label for="@($"{_id}-slider")">Segment distance</label>
-            <input id="@($"{_id}-slider")" class="comparison-inspector" type="range" min="0" max="@(_inspectionSamples.Count - 1)" value="0" step="1" aria-describedby="@($"{_id}-help")" />
+            <h3 id="@($"{_id}-inspect")">Efforts at this point</h3>
             <output class="comparison-location" aria-live="polite">@Format.Distance(_inspectionSamples[0].DistanceMeters) · Time difference @Signed(_inspectionSamples[0].DeltaSeconds)</output>
             <div class="comparison-table-wrap"><table class="comparison-values">
                 <caption>Values at the inspected distance</caption>

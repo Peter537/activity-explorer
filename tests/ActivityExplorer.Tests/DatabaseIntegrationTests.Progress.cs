@@ -64,6 +64,25 @@ public sealed partial class DatabaseIntegrationTests
         Assert.Equal(7, allSports.Totals.ActivityCount);
         Assert.Equal(3, allSports.Totals.ActiveDays);
         Assert.Equal(allSports.Totals, Assert.Single(allSports.Trend).Totals);
+
+        var visual = await service.GetDashboardAsync(query with { Sport = null, IncludeVisuals = true });
+        Assert.Equal(31, visual.DailyTrend.Count);
+        Assert.Equal(7, visual.DailyTrend.Sum(bucket => bucket.Sports.Sum(sport => sport.Count)));
+        Assert.Equal(3, visual.DailyTrend.Sum(bucket => bucket.Totals.ActiveDays));
+        Assert.Equal(2, visual.DailyTrend[0].Sports.Count);
+        Assert.Empty(allSports.DailyTrend);
+        foreach (var bucket in visual.Trend)
+        {
+            Assert.Equal(bucket.Totals.ActivityCount, bucket.Sports.Sum(sport => sport.Count));
+            Assert.Equal(bucket.Totals.DistanceMeters, bucket.Sports.Sum(sport => sport.DistanceMeters));
+        }
+
+        var year = await service.GetTrainingCalendarAsync(new(Sport: SportKind.Cycling, Month: period.From, FullYear: true));
+        Assert.Equal(365, year.Days.Count);
+        Assert.Equal(calendar.Days.Select(day => day.Totals), year.Days.Where(day => day.Date.Month == 10).Select(day => day.Totals));
+        var leap = await service.GetTrainingCalendarAsync(new(Month: new(2024, 9, 1), FullYear: true));
+        Assert.Equal(366, leap.Days.Count);
+        Assert.Equal(new DateOnly(2024, 2, 29), leap.Days[59].Date);
     }
 
     [Fact]
@@ -84,8 +103,15 @@ public sealed partial class DatabaseIntegrationTests
             await db.SaveChangesAsync();
         }
         var dashboard = await ReportingService(setup, clock).GetDashboardAsync(new(Period: new(ReportingPreset.Today),
-            Comparison: PeriodComparison.PreviousPeriod));
+            Comparison: PeriodComparison.PreviousPeriod, IncludeVisuals: true));
 
+        Assert.Equal(2, dashboard.DailyTrend.Count);
+        foreach (var day in dashboard.DailyTrend)
+        {
+            Assert.Equal(1, day.Totals.ActivityCount);
+            Assert.False(Web.Services.ProgressDisplay.CoversBucket(day, dashboard.Periods));
+            Assert.True(Web.Services.ProgressDisplay.CoversBucket(day, dashboard.Periods.Where(p => p.From == day.Start).ToList()));
+        }
         Assert.Equal(2, dashboard.Totals.ActivityCount);
         Assert.Equal(2, dashboard.Totals.ActiveDays);
         Assert.Equal(3000, dashboard.Totals.DistanceMeters);

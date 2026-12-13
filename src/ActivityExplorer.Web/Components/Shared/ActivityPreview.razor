@@ -1,0 +1,79 @@
+@implements IDisposable
+@inject IActivityQueryService Activities
+@inject ILogger<ActivityPreview> Logger
+
+<article class="panel activity-preview" aria-label="Activity preview" aria-live="polite">
+    <div class="panel-heading">
+        <h2><PaceIcon Name="@Item.Sport.ToString()" Size="22" /> @Item.Sport</h2>
+        @if (Sheet)
+        {
+            <form method="dialog"><button class="button" aria-label="Close preview" autofocus><PaceIcon Name="close" /></button></form>
+        }
+    </div>
+    <h3>@Item.Title</h3>
+    <small>@LocalStart.ToString("ddd d MMM yyyy · HH:mm") · @Item.OwnerName</small>
+    @if (_error)
+    {
+        <p role="alert">Preview unavailable. <button class="text-button" @onclick="LoadAsync">Retry</button></p>
+    }
+    else if (_detail is null)
+    {
+        <p role="status">Loading preview…</p>
+    }
+    else if (Item.HasGps)
+    {
+        <TrackThumbnail Points="_detail.Points" Sport="Item.Sport" />
+    }
+    else
+    {
+        <div class="indoor"><PaceIcon Name="@Item.Sport.ToString()" Size="42" /><small>No recorded GPS track</small></div>
+    }
+    <dl>
+        <div><dt>Distance</dt><dd>@Format.Distance(Item.DistanceMeters)</dd></div>
+        <div><dt>Moving time</dt><dd>@Format.Duration(Item.MovingSeconds)</dd></div>
+        <div><dt>Ascent</dt><dd>@($"{Item.ElevationMeters:N0} m")</dd></div>
+        @if (_detail is not null)
+        {
+            <div><dt>Avg. @Format.SpeedLabel(Item.Sport).ToLowerInvariant()</dt><dd>@Format.Speed(_detail.AverageSpeed, Item.Sport)</dd></div>
+            @if (_detail.AverageHeartRate is { } hr) { <div><dt>Avg. heart rate</dt><dd>@($"{hr:N0} bpm")</dd></div> }
+            @if (Item.AveragePowerWatts is { } power) { <div><dt>Avg. power</dt><dd>@($"{power:N0} W")</dd></div> }
+        }
+    </dl>
+    @if (!string.IsNullOrEmpty(_detail?.GearName)) { <small>Gear · @_detail.GearName</small> }
+    @if (Item.DeviceName is not null) { <small>Device · @Item.DeviceName</small> }
+    <a class="button primary" href="@($"/activities/{Item.Id}")">Open activity <PaceIcon Name="next" /></a>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public ActivitySummary Item { get; set; } = default!;
+    [Parameter] public DateTimeOffset LocalStart { get; set; }
+    [Parameter] public bool Sheet { get; set; }
+    private readonly CancellationTokenSource _lifetime = new();
+    private ActivityDetail? _detail;
+    private bool _error;
+
+    // Keyed by activity and mutation version, so changing the selection cancels the previous read.
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        _error = false;
+        try
+        {
+            var detail = await Activities.GetAsync(Item.Id, _lifetime.Token);
+            if (detail?.Summary.OwnerId == Item.OwnerId) _detail = detail;
+            else _error = true;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Could not load activity preview");
+            _error = true;
+        }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

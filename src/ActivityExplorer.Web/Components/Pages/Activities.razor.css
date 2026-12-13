@@ -1,22 +1,67 @@
-.activity-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px; margin: 0 0 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 11px; }
+.activity-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 12px 18px; margin: 0 0 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .activity-totals dt { color: var(--muted); font-size: 12px; }
-.organization-controls { border-bottom: 1px solid var(--line); margin-bottom: 16px; }
 .tag-filter { flex: 1 0 100%; min-width: 0; }
 .activity-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
 .activity-tags > span { background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; font-size: 11px; overflow-wrap: anywhere; max-width: 100%; }
 .bulk-action-buttons { max-width: 75%; }
 .deletion-actions { display: flex; flex-wrap: wrap; gap: 8px; border-left: 1px solid var(--line); padding-left: 8px; }
 @media (max-width: 800px) { .bulk-actions { align-items: stretch; flex-direction: column; } .bulk-action-buttons { max-width: none; justify-content: flex-start; } .deletion-actions { border-left: 0; padding-left: 0; } }
-.activity-totals dd { margin: 3px 0 0; font-size: clamp(1.1rem, 2vw, 1.5rem); font-weight: 700; overflow-wrap: anywhere; }
+.activity-totals dd { margin: 0; font-size: clamp(1.1rem, 2vw, 1.5rem); font-weight: 700; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .activity-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) {
-    .activity-selection-row { grid-template-columns: 38px minmax(0, 1fr); }
-    .activity-row { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 14px; gap: 8px 6px; padding: 12px 10px; }
-    .activity-row .sport-icon { grid-column: 1; grid-row: 1; width: 30px; height: 30px; }
-    .activity-title { grid-column: 2 / 4; grid-row: 1; }
+
+.organization-controls { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
+.organization-controls ::deep .saved-searches { padding: 0; }
+.library-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.library-filters ::deep select { padding-inline: 8px; }
+.library-filters ::deep :is(input, select) { font-size: .9rem; }
+.library-filters > label:nth-of-type(3) { flex-basis: 144px; }
+.library-filters { gap: 10px; align-items: end; }
+.library-filters ::deep .reporting-date-filter { flex: 1 1 130px; }
+.library-filters ::deep .reporting-date-filter:has(input) { flex: 1 1 100%; }
+.library-filters ::deep .reporting-date-help:not(:has(.profile-dates,.reporting-date-error)) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.library-filters > label { min-width: 0; flex: 1 1 104px; }
+.library-filters > label:first-child { flex-basis: 138px; }
+.library-filters .tag-filter { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(240px,100%),1fr)); gap: 12px; align-items: start; }
+.library-filters .tag-filter ::deep fieldset { margin: 0; }
+.bulk-actions .button { font-size: .82rem; padding: 6px 9px; min-height: 36px; }
+.library-layout { display: grid; grid-template-columns: minmax(0,1fr) clamp(254px,22vw,340px); align-items: start; gap: 16px; }
+.preview-dock { min-width: 0; position: sticky; top: 76px; max-height: calc(100dvh - 90px); overflow-y: auto; border-radius: var(--radius); }
+.preview-sheet { padding: 0; width: min(100%, 490px); max-width: 100%; max-height: 90dvh; border: none; border-radius: 20px 20px 0 0; margin: auto auto 0; }
+.preview-sheet::backdrop { background: rgb(10 37 29 / 40%); }
+.library-table { container-type: inline-size; }
+.activity-selection-row { grid-template-columns: 42px minmax(0, 1fr) 44px; }
+.activity-selection-row.previewing { background: #eaf6ef; box-shadow: inset 3px 0 var(--green); }
+.activity-selection-row:has(:checked) { background: #e7eefb; }
+.activity-selector { border-right: 0; }
+.activity-row, .library-sort { grid-template-columns: 34px minmax(0,1fr) repeat(3,minmax(78px, .42fr)); gap: 9px; padding: 13px 6px; font-size: .9rem; }
+.library-sort { display: grid; padding: 0 50px 0 48px; background: #f9fbfa; border-bottom: 1px solid var(--line); }
+.library-sort button { border: 0; background: none; padding: 10px 0; font-size: .81rem; font-weight: 600; color: var(--muted); text-align: right; }
+.library-sort button:first-child { grid-column: span 2; text-align: left; }
+.library-sort .sorted, .library-sort button:hover { color: var(--green); text-decoration: underline; }
+.activity-row .sport-icon { width: 34px; height: 34px; border-radius: 10px; }
+.activity-row > span:nth-child(n+3) { display: block; text-align: right; overflow-wrap: anywhere; }
+.activity-title small { white-space: normal; font-size: .79rem; }
+.preview-button { display: grid; place-items: center; min-height: 44px; color: var(--muted); background: transparent; border: 0; }
+.preview-button:hover, .preview-button[aria-pressed=true] { color: var(--green); background: var(--green-soft); }
+.library-table :focus-visible { outline-offset: -3px; }
+@media (max-width: 1040px) {
+    .library-layout { grid-template-columns: minmax(0,1fr); }
+    .preview-dock { display: none; }
+}
+@container (max-width: 600px) {
+    .activity-selection-row { grid-template-columns: 36px minmax(0,1fr) 44px; }
+    .library-sort { display: none; }
+    .activity-row { grid-template-columns: 32px minmax(0,1fr) minmax(0,1fr); gap: 7px; padding: 13px 3px; }
+    .activity-title { grid-column: 2 / -1; }
     .activity-title strong { white-space: normal; overflow-wrap: anywhere; }
-    .activity-title small { display: block; }
-    .activity-row > span:nth-child(3) { grid-column: 2; grid-row: 2; overflow-wrap: anywhere; }
-    .activity-row > span:nth-child(4) { grid-column: 3; grid-row: 2; overflow-wrap: anywhere; }
-    .activity-row .row-arrow { grid-column: 4; grid-row: 1; }
+    .activity-row > span:nth-child(3) { grid-column: 2; }
+    .activity-row > span:nth-child(n+3) { text-align: left; }
+    .activity-row > span:nth-child(5) { display: none; }
+}
+@media (max-width: 540px) {
+    .library-links { gap: 5px; }
+    .library-links .button { padding: 7px 10px; font-size: .83rem; }
+    .library-links .button ::deep svg { display: none; }
+    .library-filters > label, .library-filters > label:nth-of-type(3) { flex: 1 1 125px; }
+    .library-filters > label:first-child { flex-basis: 100%; }
 }

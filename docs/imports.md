@@ -150,9 +150,9 @@ User-created routes and segments remain with the source profile and are unlinked
 
 ## Import history
 
-**Import history** is a native disclosure and starts collapsed. Opening it shows the 10 newest entries for the selected profile, ordered by creation time and then import ID. **Show 10 more** increases the cumulative visible limit by 10; closing and reopening the disclosure keeps that list available, and refresh or processing polls retain the chosen limit. Changing the selected profile resets the limit to 10.
+**Import history** shows the 10 newest entries for the selected profile, ordered by creation time and then import ID. **Show 10 more** increases the visible limit by 10. Refresh and processing polls retain that limit. Changing profiles resets the limit to 10.
 
-Each entry keeps status, counts, profile, workflow type, and time visible. Long processing text remains inside **View processing summary** so a warning or error can be inspected without making every history row tall.
+The table lists the profile, import time, workflow, status, file count and links to results. Open **Report** for the file breakdown, warnings and processing summary. Close it with Escape to return to the same entry.
 
 Search by display name and narrow by status, warnings, source, workflow type, or **Imported from/to** dates. These inclusive dates use the import's creation time in its owner's reporting timezone, rather than the activity recording date. Filtering searches the complete history before counting matches and applying the visible limit, so older batches remain findable. Applying or resetting filters starts at 10 matches. The URL retains `q`, `status`, `warnings`, `source`, `kind`, `from`, `to`, and `limit`; refresh and Back/Forward restore the view. Active uploads continue polling even when history filters hide their batches.
 

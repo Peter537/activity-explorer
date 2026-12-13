@@ -80,10 +80,13 @@ public sealed partial class BrowserRegressionTests
             await AssertProgressResponsiveAsync(page, "cross-view-dashboard");
             await AssertProgressEnlargedTextAsync(page, "Cross-view dashboard");
             var opening = page.Locator(".saved-searches");
-            await opening.Locator("summary").ClickAsync();
+            await opening.Locator(".panel-trigger").ClickAsync();
+            await Assertions.Expect(opening.Locator("dialog")).ToBeVisibleAsync();
             await Assertions.Expect(opening.GetByLabel("Search name", new() { Exact = true })).ToHaveCountAsync(0);
             await Assertions.Expect(opening.GetByRole(AriaRole.Button, new() { Name = "Save new search", Exact = true })).ToHaveCountAsync(0);
 
+            await page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(opening.Locator(".panel-trigger")).ToBeFocusedAsync();
             foreach (var name in new[] { "^Browse Cycling activities$", "^Browse activities recorded with ", "^Browse activities using " })
             {
                 var link = page.GetByRole(AriaRole.Link, new() { NameRegex = new Regex(name) });
@@ -176,7 +179,7 @@ public sealed partial class BrowserRegressionTests
             await page.GetByRole(AriaRole.Combobox, new() { Name = "Profile selector" }).SelectOptionAsync(seed.Search.EastOwner.ToString());
             await Assertions.Expect(page.Locator(".progress-totals .metric-card > strong").First).ToHaveTextAsync("32");
             var saved = page.Locator(".saved-searches");
-            await saved.Locator("summary").ClickAsync();
+            await saved.Locator(".panel-trigger").ClickAsync();
             await saved.GetByRole(AriaRole.Combobox, new() { Name = "Saved search", Exact = true }).SelectOptionAsync(seed.RelativeSavedSearch.ToString());
             await saved.GetByRole(AriaRole.Button, new() { Name = "Open search", Exact = true }).ClickAsync();
             await Assertions.Expect(page).ToHaveURLAsync(new Regex("[?&]period=this-month(?:&|$)"));
@@ -193,7 +196,7 @@ public sealed partial class BrowserRegressionTests
             var localNow = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen"));
             await Assertions.Expect(page.GetByLabel("Month", new() { Exact = true })).ToHaveValueAsync(localNow.ToString("yyyy-MM", CultureInfo.InvariantCulture));
             saved = page.Locator(".saved-searches");
-            await saved.Locator("summary").ClickAsync();
+            await saved.Locator(".panel-trigger").ClickAsync();
             await saved.GetByRole(AriaRole.Combobox, new() { Name = "Saved search", Exact = true }).SelectOptionAsync(seed.Search.RepairSavedSearch.ToString());
             var beforeRepair = page.Url;
             await saved.GetByRole(AriaRole.Button, new() { Name = "Open search", Exact = true }).ClickAsync();

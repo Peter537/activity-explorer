@@ -5,3 +5,6 @@
 .panel-heading > span { color: var(--muted); }
 .empty-state .button { margin: 6px; }
 @media (max-width: 1120px) { .goal-list { grid-template-columns: 1fr; } }
+.goal-card { background: linear-gradient(165deg, #eff9f3, white 50%); }
+.goal-card .panel-heading > span { border-radius: 20px; background: var(--green-soft); padding: 5px 10px; color: var(--green-dark); font-size: .83rem; }
+.goal-card ::deep .goal-amounts strong { font-size: 1.55rem; }

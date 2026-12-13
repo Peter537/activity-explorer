@@ -7,36 +7,13 @@
 @using ActivityExplorer.Web.Components.Shared
 
 <PageTitle>Routes - Activity Explorer</PageTitle>
-<PageHeader Title="Routes" Summary="Save activity tracks, draw a path, import GPX, and export standard GPX files." />
+<PageHeader Title="Routes" Summary="Revisit a saved track or plan a new path.">
+    <Actions>
+        <a class="button" href="/map"><PaceIcon Name="map" /> World Map</a>
+        @if (ProfileState.Profiles.Count > 0) { <a class="button primary" href="@(Navigation.Uri.Split('#')[0] + "#new-route")"><PaceIcon Name="plus" /> New route</a> }
+    </Actions>
+</PageHeader>
 @if (_message is not null) { <div class="notice" role="alert">@_message</div> }
-@if (ProfileState.Profiles.Count > 0)
-{
-    <section class="dashboard-grid">
-    <section class="panel form-panel shared-path-fields">
-        <h2>Route details</h2>
-        <div class="form-grid">
-            <label><span>Profile</span><select @bind="_ownerId">@foreach (var profile in ProfileState.Profiles) { <option value="@profile.Id">@profile.DisplayName</option> }</select></label>
-            <label><span>Sport</span><select @bind="_sport">@foreach (var sport in Format.Sports) { <option value="@sport">@sport</option> }</select></label>
-            <label class="wide"><span>Name</span><input @bind="_name" /></label>
-        </div>
-    </section>
-        <article class="panel form-panel">
-            <div class="panel-heading"><h2>Draw a route</h2><span>@_drawn.Count points</span></div>
-            <MapCanvas @ref="_drawMap" Editable="true" PointsChanged="DrawingChanged" CssClass="detail-map" Label="Route drawing map" ShowDisclosure="true" />
-            <div class="button-row"><button class="button" @onclick="Undo">Undo point</button><button class="button" @onclick="Clear">Clear</button><button class="button primary" disabled="@(!CanSave || _busyAction)" @onclick="CreateDrawn">@(_busyAction ? "Saving route..." : "Save route")</button></div>
-        </article>
-        <article class="panel form-panel">
-            <h2>Import a GPX path</h2>
-            <p class="muted">Track and route points are read with a hardened XML parser. No account or routing service is contacted.</p>
-            <label class="file-drop" for="route-import-file"><span>Choose a GPX route file</span><input id="route-import-file" type="file" accept=".gpx,application/gpx+xml" /></label>
-            <button class="button" disabled="@(!CanName || _busyAction)" @onclick="ImportGpx">@(_busyAction ? "Importing GPX..." : "Import GPX")</button>
-        </article>
-    </section>
-}
-else
-{
-    <section class="empty-state"><h2>Create a profile first</h2><p>Routes belong to a local profile. Create one before drawing or importing a path.</p><a class="button primary" href="/profiles">Create profile</a></section>
-}
 <section aria-label="Saved routes">
 <h2>Saved routes</h2>
 @if (QueryImportBatch is not null || QueryImportOwner is not null)
@@ -60,17 +37,47 @@ else
 @if (_filterDirty && _routes is not null) { <p class="notice" role="status">Apply route filters to update these results.</p> }
 @if (_routes is not null) { <p class="muted" role="status">@_routes.Count.ToString("N0") matching @(_routes.Count == 1 ? "route" : "routes")</p> }
 @if (_routes?.Count == 0 && HasRouteFilters) { <section class="empty-state"><h3>No matching routes</h3><p>Adjust the route name or sport, or reset the filters.</p><button class="button" @onclick="ResetRouteFilters">Show all routes</button></section> }
-else if (_routes?.Count == 0) { <section class="empty-state"><h3>No routes saved</h3><p>Draw a route above, import GPX, or save a GPS activity as a route.</p><a class="button" href="/activities">Browse activities</a></section> }
+else if (_routes?.Count == 0) { <section class="empty-state"><h3>No routes saved</h3><p>Draw a route below, import GPX, or save a GPS activity as a route.</p><a class="button" href="/activities">Browse activities</a></section> }
 else if (_routes is not null)
 {
     <section class="card-grid">
     @foreach (var route in _routes)
     {
-        <a class="entity-card" href="@($"/routes/{route.Id}")"><span class="eyebrow">@route.Sport - @route.OwnerName</span><h2>@route.Name</h2><div class="entity-metrics"><span><strong>@Format.Distance(route.DistanceMeters)</strong><small>distance</small></span><span><strong>@($"{route.ElevationMeters:N0} m")</strong><small>elevation</small></span></div></a>
+        <a class="entity-card" href="@($"/routes/{route.Id}")"><span class="eyebrow"><PaceIcon Name="@route.Sport.ToString()" /> @route.Sport · @route.OwnerName</span><h2>@route.Name</h2><div class="entity-metrics"><span><strong>@Format.Distance(route.DistanceMeters)</strong><small>distance</small></span><span><strong>@($"{route.ElevationMeters:N0} m")</strong><small>elevation</small></span></div></a>
     }
     </section>
 }
 </section>
+
+@if (ProfileState.Profiles.Count > 0)
+{
+    <section id="new-route" class="dashboard-grid path-builder">
+    <section class="panel form-panel shared-path-fields">
+        <h2><PaceIcon Name="route" /> Route details</h2>
+        <div class="form-grid">
+            <label><span>Profile</span><select @bind="_ownerId">@foreach (var profile in ProfileState.Profiles) { <option value="@profile.Id">@profile.DisplayName</option> }</select></label>
+            <label><span>Sport</span><select @bind="_sport">@foreach (var sport in Format.Sports) { <option value="@sport">@sport</option> }</select></label>
+            <label class="wide"><span>Name</span><input @bind="_name" /></label>
+        </div>
+    </section>
+        <article class="panel form-panel">
+            <div class="panel-heading"><h2>Draw a route</h2><span>@_drawn.Count points</span></div>
+            <MapCanvas @ref="_drawMap" Editable="true" PointsChanged="DrawingChanged" CssClass="detail-map" Label="Route drawing map" ShowDisclosure="true" />
+            <div class="button-row"><button class="button" @onclick="Undo">Undo point</button><button class="button" @onclick="Clear">Clear</button><button class="button primary" disabled="@(!CanSave || _busyAction)" @onclick="CreateDrawn">@(_busyAction ? "Saving route..." : "Save route")</button></div>
+        </article>
+        <article class="panel form-panel">
+            <h2>Import a GPX path</h2>
+            <p class="muted">Track and route points are read with a hardened XML parser. No account or routing service is contacted.</p>
+            <label class="file-drop" for="route-import-file"><span>Choose a GPX route file</span><input id="route-import-file" type="file" accept=".gpx,application/gpx+xml" /></label>
+            <button class="button" disabled="@(!CanName || _busyAction)" @onclick="ImportGpx">@(_busyAction ? "Importing GPX..." : "Import GPX")</button>
+        </article>
+    </section>
+}
+else
+{
+    <section class="empty-state"><h2>Create a profile first</h2><p>Routes belong to a local profile. Create one before drawing or importing a path.</p><a class="button primary" href="/profiles">Create profile</a></section>
+}
+
 @code {
     [SupplyParameterFromQuery(Name = "q")] public string? QuerySearch { get; set; }
     [SupplyParameterFromQuery(Name = "sport")] public string? QuerySport { get; set; }

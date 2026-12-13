@@ -17,7 +17,7 @@ else
     @if (goal.Archived) { <p class="notice">Archived. No further editions will begin; an edition already in progress keeps its full date range.</p> }
     @if (_detail.Edition is { } edition)
     {
-        <section class="panel" aria-label="Edition progress"><h2>Edition progress</h2><GoalProgress Edition="edition" Metric="goal.Schedule.Metric" ShowPace="true" /></section>
+        <section class="panel" aria-label="Edition progress"><h2><PaceIcon Name="target" /> Edition progress</h2><GoalProgress Edition="edition" Metric="goal.Schedule.Metric" ShowPace="true" /></section>
     }
     else if (QueryEdition is not null) { <p class="notice error" role="alert">This edition is unavailable. <a href="@GoalDisplay.Url(Id)">Open the current or latest edition</a>.</p> }
     else { <p class="notice">This goal was archived before its first edition began.</p> }
@@ -89,7 +89,7 @@ else
     @if (_detail.Edition is not null)
     {
         <section class="panel" aria-label="Contributing activities">
-            <h2>Contributing activities</h2>
+            <h2><PaceIcon Name="pulse" /> Contributing activities</h2>
             <p class="muted">Matching stored summaries, grouped by the activity’s start date in @goal.TimeZoneId.@if (goal.Schedule.Metric == GoalMetric.ActiveDays) { <text> Each local date counts once, regardless of how many activities it contains.</text> }</p>
             @if (_detail.Contributions.Count == 0) { <p>No matching activities in this edition.</p> }
             @foreach (var day in _detail.Contributions)

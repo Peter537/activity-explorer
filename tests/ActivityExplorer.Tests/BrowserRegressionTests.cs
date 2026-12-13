@@ -90,12 +90,9 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(page.Locator("#record-scope")).ToHaveValueAsync("all");
 
             await page.GotoAsync(origin + "/imports", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-            var importHistory = page.Locator("details.import-history");
-            await Assertions.Expect(importHistory).Not.ToHaveAttributeAsync("open", "");
-            await importHistory.Locator("summary").ClickAsync();
-            await Assertions.Expect(importHistory).ToHaveAttributeAsync("open", "");
-            await importHistory.Locator("summary").ClickAsync();
-            await Assertions.Expect(importHistory).Not.ToHaveAttributeAsync("open", "");
+            var importHistory = page.Locator("section.import-history");
+            await Assertions.Expect(importHistory.GetByRole(AriaRole.Heading, new() { Name = "Import history" })).ToBeVisibleAsync();
+            await Assertions.Expect(importHistory.Locator("summary")).ToHaveCountAsync(0);
             await Assertions.Expect(page.GetByText("DI_Connect-fitness-Uploaded-Files", new PageGetByTextOptions { Exact = true })).ToBeVisibleAsync();
             await Assertions.Expect(page.GetByText("DI-Connect-Uploaded-Files", new PageGetByTextOptions { Exact = true })).ToBeVisibleAsync();
 
@@ -289,7 +286,7 @@ public sealed partial class BrowserRegressionTests
                 }
                 if (width is 375 or 1280)
                 {
-                    var captureDirectory = Path.Combine(root, "artifacts", "records-ui");
+                    var captureDirectory = Path.Combine(CaptureRoot(root), "records-ui");
                     Directory.CreateDirectory(captureDirectory);
                     await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(captureDirectory, $"records-{width}.png"), FullPage = true });
                 }
@@ -453,7 +450,7 @@ public sealed partial class BrowserRegressionTests
                 await AssertNoHorizontalOverflowAsync(page, page.Url, width);
 
             await page.SetViewportSizeAsync(1280, 1000);
-            await definitionProfile.GetByText("Inspect exact elevation and grade", new LocatorGetByTextOptions { Exact = true }).ClickAsync();
+            await Assertions.Expect(definitionProfile.Locator("details")).ToHaveCountAsync(0);
             var definitionInspector = page.GetByRole(AriaRole.Slider,
                 new PageGetByRoleOptions { Name = "Segment elevation profile sample", Exact = true });
             var definitionMap = page.Locator(".detail-map");
@@ -649,7 +646,7 @@ public sealed partial class BrowserRegressionTests
                 await AssertChartSampleMetadataAsync(chart);
             }
             await AssertPointerInspectionAsync(page, effortCharts, expectedCharts: 4);
-            await AssertIndependentInspectorAndTableAsync(renderedEffortCharts.First);
+            await AssertPlotKeyboardAsync(renderedEffortCharts.First);
             var elapsedAxis = page.GetByRole(AriaRole.Button,
                 new PageGetByRoleOptions { Name = "Elapsed time", Exact = true });
             var distanceAxis = page.GetByRole(AriaRole.Button,
@@ -752,7 +749,7 @@ public sealed partial class BrowserRegressionTests
                     .every(chart => !chart.querySelector('.chart-plot, .chart-x-axis, .chart-y-axis, .chart-gridline'))
                 """);
             Assert.True(emptyChartsHaveNoAxes, "Zero-sample charts must remain axis-free unavailable states.");
-            await AssertIndependentInspectorAndTableAsync(
+            await AssertPlotKeyboardAsync(
                 singleSampleGroup.Locator(".time-series-chart:has(.chart-plot)").First);
             await Assertions.Expect(page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Create segment", Exact = true })).ToBeDisabledAsync();
             await page.GotoAsync(insufficientActivityUrl + "/segments/new", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
@@ -812,12 +809,10 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(page).ToHaveURLAsync(detailUrl + "#activity-details");
             await Assertions.Expect(page.Locator("#activity-details")).ToBeVisibleAsync();
 
-            var exactValues = page.Locator("details.chart-accessible-values").First;
-            await exactValues.Locator("summary").First.ClickAsync();
-            var sampleSlider = exactValues.GetByRole(AriaRole.Slider);
+            var sampleSlider = page.Locator(".time-series-chart .chart-inspector").First;
             await sampleSlider.FocusAsync();
             await page.Keyboard.PressAsync("ArrowRight");
-            await Assertions.Expect(exactValues.GetByText("Sample 2 of", new LocatorGetByTextOptions { Exact = false })).ToBeVisibleAsync();
+            await Assertions.Expect(sampleSlider).ToHaveValueAsync("1");
             await Assertions.Expect(sampleSlider).ToHaveAttributeAsync("aria-valuetext", new Regex("elapsed time.+value", RegexOptions.IgnoreCase));
 
             foreach (var width in new[] { 375, 768, 1280, 1920 })
@@ -874,7 +869,9 @@ public sealed partial class BrowserRegressionTests
             await AddBrowserActivityAsync(dataRoot, seed.OwnerId, "Browser filtered imported later", 10);
             await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Permanently delete 2 activities" }).ClickAsync();
             await Assertions.Expect(page.GetByText("Permanently deleted 2 activities.", new PageGetByTextOptions { Exact = true })).ToBeVisibleAsync();
-            await Assertions.Expect(page.GetByText("Browser filtered imported later", new PageGetByTextOptions { Exact = true })).ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator(".activity-row")).ToHaveCountAsync(1);
+            await Assertions.Expect(page.Locator(".activity-row .activity-title strong")).ToHaveTextAsync("Browser filtered imported later");
+            await Assertions.Expect(page.Locator(".activity-preview h3")).ToHaveTextAsync("Browser filtered imported later");
 
             Assert.DoesNotContain(browserErrors, error => !IsKnownHeadlessMapLibreError(error));
             Assert.DoesNotContain("Unhandled exception", output.ToString(), StringComparison.OrdinalIgnoreCase);
@@ -925,7 +922,24 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(spark.Locator(".chart-sample")).ToHaveCountAsync(12);
             await AssertChartSampleMetadataAsync(spark);
             await AssertPointerInspectionAsync(page, spark, expectedCharts: 1);
-            await AssertIndependentInspectorAndTableAsync(spark);
+            await AssertPlotKeyboardAsync(spark);
+            await Assertions.Expect(page.Locator(".comparison-context details")).ToHaveCountAsync(0);
+            await page.GetByLabel("Trend grouping").SelectOptionAsync("daily");
+            await Assertions.Expect(spark.Locator(".chart-sample[data-href]")).ToHaveCountAsync(365);
+            var daily = spark.Locator(".chart-inspector");
+            await daily.FocusAsync();
+            await daily.PressAsync("End");
+            await Assertions.Expect(spark.Locator(".chart-action")).ToHaveAttributeAsync("href", new Regex("from=2026-12-31.*to=2026-12-31"));
+            await daily.PressAsync("Enter");
+            await Assertions.Expect(page).ToHaveURLAsync(new Regex("/activities.*from=2026-12-31"));
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Activities", Exact = true })).ToBeVisibleAsync();
+            await Assertions.Expect(spark).ToHaveCountAsync(0);
+            await page.GoBackAsync(new() { WaitUntil = WaitUntilState.NetworkIdle });
+            await Assertions.Expect(page.GetByLabel("Trend grouping")).ToHaveValueAsync("daily");
+            await Assertions.Expect(spark).ToHaveAttributeAsync("data-charts-bound", "true");
+            await page.GetByLabel("Trend grouping").SelectOptionAsync("monthly");
+            await Assertions.Expect(page).ToHaveURLAsync(new Regex("group=monthly"));
+            await Assertions.Expect(spark.Locator(".chart-sample")).ToHaveCountAsync(12);
 
             foreach (var width in new[] { 375, 768, 1121, 1280, 1920 })
             {
@@ -955,7 +969,7 @@ public sealed partial class BrowserRegressionTests
                 await AssertChartSampleMetadataAsync(chart);
             }
             await AssertPointerInspectionAsync(page, charts, expectedCharts: 6);
-            await AssertIndependentInspectorAndTableAsync(renderedCharts.First);
+            await AssertPlotKeyboardAsync(renderedCharts.First);
 
             await distanceButton.ClickAsync();
             await Assertions.Expect(charts).ToHaveAttributeAsync("data-axis-kind", "distance");
@@ -1107,31 +1121,29 @@ public sealed partial class BrowserRegressionTests
         await Assertions.Expect(root.Locator(".chart-tooltip.visible")).ToHaveCountAsync(0);
     }
 
-    private static async Task AssertIndependentInspectorAndTableAsync(ILocator chart)
+    private static async Task AssertPlotKeyboardAsync(ILocator chart)
     {
-        var exactValues = chart.Locator("details.chart-accessible-values");
-        await exactValues.Locator("summary").First.ClickAsync();
-        var inspector = exactValues.Locator(".chart-inspector");
-        var sampleCount = await chart.Locator(".chart-sample").CountAsync();
-        Assert.True(sampleCount > 0);
-        var initialValue = await inspector.GetAttributeAsync("aria-valuetext");
+        await Assertions.Expect(chart.Locator("details, table")).ToHaveCountAsync(0);
+        var inspector = chart.Locator(".chart-inspector");
+        var samples = chart.Locator(".chart-sample");
+        var count = await samples.CountAsync();
+        Assert.True(count > 0);
         await inspector.FocusAsync();
-        if (sampleCount > 1)
+        await inspector.PressAsync("Home");
+        await Assertions.Expect(inspector).ToHaveValueAsync("0");
+        await Assertions.Expect(chart.Locator(".chart-tooltip.visible")).ToContainTextAsync(
+            (await samples.First.GetAttributeAsync("data-value-label"))!);
+        if (count > 1)
         {
             await inspector.PressAsync("ArrowRight");
-            await Assertions.Expect(inspector).Not.ToHaveAttributeAsync("aria-valuetext", initialValue ?? string.Empty);
+            await Assertions.Expect(inspector).ToHaveValueAsync("1");
         }
-        else
-        {
-            await Assertions.Expect(inspector).ToHaveAttributeAsync("aria-valuetext", new Regex(@"\S"));
-            await Assertions.Expect(exactValues.GetByText("Sample 1 of 1", new LocatorGetByTextOptions { Exact = true }))
-                .ToBeVisibleAsync();
-        }
+        await inspector.PressAsync("End");
+        await Assertions.Expect(inspector).ToHaveValueAsync((count - 1).ToString(CultureInfo.InvariantCulture));
+        await Assertions.Expect(inspector).ToHaveAttributeAsync("aria-valuetext", new Regex($"of {count}$"));
         await Assertions.Expect(chart.Locator(".chart-marker.visible")).ToHaveCountAsync(1);
-        await Assertions.Expect(chart.Locator(".chart-tooltip.visible")).ToHaveCountAsync(0);
-
-        await exactValues.Locator("summary").Last.ClickAsync();
-        await Assertions.Expect(chart.Locator(".chart-data-table tbody tr")).ToHaveCountAsync(sampleCount);
+        await Assertions.Expect(chart.Locator(".chart-tooltip.visible")).ToContainTextAsync(
+            (await samples.Last.GetAttributeAsync("data-axis-label"))!);
         await inspector.PressAsync("Escape");
         await Assertions.Expect(chart.Locator(".chart-marker.visible")).ToHaveCountAsync(0);
     }
@@ -1510,6 +1522,12 @@ public sealed partial class BrowserRegressionTests
             $"Build the Release web project before browser tests: {repositoryBuild}");
         return repositoryBuild;
     }
+
+    // Let verification runs isolate generated images from previously retained evidence.
+    private static string CaptureRoot(string root) =>
+        Environment.GetEnvironmentVariable("ACTIVITY_EXPLORER_CAPTURE_ROOT") is { Length: > 0 } directory
+            ? Path.GetFullPath(directory)
+            : Path.Combine(root, "artifacts");
 
     private static string FindRepositoryRoot()
     {

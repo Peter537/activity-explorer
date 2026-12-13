@@ -91,7 +91,7 @@ public sealed partial class BrowserRegressionTests
                     await Assertions.Expect(cell).ToBeVisibleAsync();
                 if (width is 375 or 1280)
                 {
-                    var captures = Path.Combine(root, "artifacts", "record-attempts-ui");
+                    var captures = Path.Combine(CaptureRoot(root), "record-attempts-ui");
                     Directory.CreateDirectory(captures);
                     await page.ScreenshotAsync(new() { Path = Path.Combine(captures, $"attempts-{width}.png"), FullPage = true });
                 }

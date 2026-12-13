@@ -93,15 +93,6 @@
     text-transform: uppercase;
 }
 
-.methodology summary {
-    cursor: pointer;
-    font-weight: 700;
-}
-
-.methodology p {
-    margin: 10px 0 0;
-}
-
 .records-error {
     display: flex;
     align-items: center;
@@ -218,7 +209,7 @@
     height: 1px;
     padding: 0;
     margin: -1px;
-    overflow: hidden;
+    overflow: clip;
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
@@ -277,4 +268,17 @@
 
 @media (prefers-reduced-motion: reduce) {
     .records-table tbody tr { transition: none; }
+}
+.records-panel { padding: 0; overflow: hidden; }
+.records-panel > .panel-heading { background: #e3f3ea; padding: 17px 22px; color: var(--green-dark); margin: 0; }
+.records-panel .records-section { margin: 0; padding: 20px; border-top: 1px solid var(--line); }
+.records-panel h3 { font-weight: 650; font-size: 1.06rem; }
+.records-panel ::deep tbody tr:hover { background: #f4faf6; }
+@media (max-width: 520px) { .records-panel .records-section { padding: 13px; } }
+.record-period { align-items: flex-start; }
+.record-period ::deep .reporting-date-filter { flex: 0 1 260px; }
+.record-period ::deep .reporting-date-filter:has(input) { flex: 1 1 510px; }
+.record-period button { margin-top: 21px; }
+@media (max-width: 760px) {
+    .record-period button { margin-top: 0; }
 }

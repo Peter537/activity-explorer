@@ -25,7 +25,7 @@
             }
             else
             {
-                <details><summary>Dates vary by profile</summary><ul>@foreach (var period in Periods) { <li><strong>@period.OwnerName:</strong> @RangeText(period.From, period.To) · @period.TimeZoneId</li> }</ul></details>
+                <ul class="profile-dates" aria-label="Dates by profile">@foreach (var period in Periods) { <li><strong>@period.OwnerName:</strong> @RangeText(period.From, period.To) · @period.TimeZoneId</li> }</ul>
             }
         }
         else

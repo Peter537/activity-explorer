@@ -45,7 +45,9 @@
                                 data-grade="@(sample.GradePercent.HasValue ? Invariant(sample.GradePercent.Value) : null)"></circle>
                     }
                 </svg>
-                <output class="chart-tooltip segment-grade-tooltip"></output>
+                <input class="plot-input segment-grade-inspector" type="range" min="0" max="@(_geometry.Samples.Count - 1)" value="0"
+                       aria-label="Segment elevation profile sample" aria-description="Local grade uses a 50 m smoothed distance window." />
+                <output class="chart-tooltip segment-grade-tooltip" aria-hidden="true"></output>
             </div>
         </div>
         <div class="segment-grade-x-axis" aria-hidden="true">
@@ -65,29 +67,6 @@
                 <li><span class="very-steep"></span>Very steep 12%+</li>
             </ul>
         }
-        <details class="chart-accessible-values">
-            <summary>Inspect exact elevation and grade</summary>
-            <p id="@_inspectorHelpId">Move the slider to follow the segment on the profile and map. Local grade uses a 50 m smoothed distance window.</p>
-            <label>
-                <span>Segment elevation profile sample</span>
-                <input class="segment-grade-inspector" type="range" min="0" max="@(_geometry.Samples.Count - 1)" step="1"
-                       aria-describedby="@_inspectorHelpId" aria-valuetext="@SelectedValueText"
-                       @bind="_selectedIndex" @bind:event="oninput" />
-            </label>
-            <output class="chart-exact-output" aria-live="polite">
-                <span>Sample @(_selectedIndex + 1) of @_geometry.Samples.Count</span>
-                <strong>@SelectedValueText</strong>
-            </output>
-            <details>
-                <summary>View segment elevation and grade data table</summary>
-                <div class="chart-data-table"><table><caption>Segment elevation and local grade values</caption><thead><tr><th scope="col">Distance</th><th scope="col">Elevation</th><th scope="col">Local grade</th></tr></thead><tbody>
-                    @foreach (var sample in _geometry.Samples)
-                    {
-                        <tr><td>@FormatDistance(sample.DistanceMeters)</td><td>@($"{sample.ElevationMeters:N1} m")</td><td>@FormatGrade(sample.GradePercent)</td></tr>
-                    }
-                </tbody></table></div>
-            </details>
-        </details>
     }
 </section>
 
@@ -96,10 +75,8 @@
     [Parameter, EditorRequired] public string InspectionGroupId { get; set; } = string.Empty;
 
     private readonly string _chartId = $"segment-grade-{Guid.NewGuid():N}";
-    private readonly string _inspectorHelpId = $"segment-grade-help-{Guid.NewGuid():N}";
     private IReadOnlyList<TrackPoint>? _geometryPoints;
     private SegmentGradeProfileGeometryResult _geometry = SegmentGradeProfileGeometry.Build([]);
-    private int _selectedIndex;
 
     protected override void OnParametersSet()
     {
@@ -107,9 +84,7 @@
         {
             _geometry = SegmentGradeProfileGeometry.Build(Points);
             _geometryPoints = Points;
-            _selectedIndex = 0;
         }
-        _selectedIndex = Math.Clamp(_selectedIndex, 0, Math.Max(0, _geometry.Samples.Count - 1));
     }
 
     private string Summary
@@ -129,17 +104,7 @@
     }
 
     private string AccessibleLabel =>
-        $"Segment elevation profile. {Summary}. Colors identify downhill, flat, gentle, moderate, steep, and very steep sections. Exact values are available below.";
-
-    private string SelectedValueText
-    {
-        get
-        {
-            if (_geometry.Samples.Count == 0) return "No samples";
-            var sample = _geometry.Samples[_selectedIndex];
-            return $"Distance {FormatDistance(sample.DistanceMeters)}; elevation {sample.ElevationMeters:N1} m; local grade {FormatGrade(sample.GradePercent)}";
-        }
-    }
+        $"Segment elevation profile. {Summary}. Colors identify downhill, flat, gentle, moderate, steep, and very steep sections.";
 
     private string ViewBox => $"{Invariant(_geometry.PlotLeft)} {Invariant(_geometry.PlotTop)} {Invariant(_geometry.PlotWidth)} {Invariant(_geometry.PlotHeight)}";
 
@@ -153,12 +118,6 @@
         SegmentGradeBucket.VerySteep => "very-steep",
         _ => "flat"
     };
-
-    private static string FormatDistance(double meters) => meters >= 1000
-        ? $"{meters / 1000:N2} km"
-        : $"{meters:N0} m";
-
-    private static string FormatGrade(double? value) => value.HasValue ? $"{value.Value:N1}%" : "Not available";
 
     private static string Invariant(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 

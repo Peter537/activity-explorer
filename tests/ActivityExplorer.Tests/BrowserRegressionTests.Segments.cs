@@ -45,7 +45,7 @@ public sealed partial class BrowserRegressionTests
         var noElevation = await segments.CreateAsync(new CreateSegmentPathRequest(owner.Id, "Path without elevation", SportKind.Running,
             TestSupport.Track(80).Select(point => point with { Latitude = point.Latitude + 1, ElevationMeters = null }).ToArray()));
         await segments.CreateSubsegmentAsync(new CreateSubsegmentRequest(noElevation, "Unrecorded slope", 20, 50));
-        var captureDirectory = Path.Combine(root, "artifacts", "segments-ui");
+        var captureDirectory = Path.Combine(CaptureRoot(root), "segments-ui");
         Directory.CreateDirectory(captureDirectory);
         var origin = $"http://127.0.0.1:{ReservePort()}";
         var output = new StringBuilder();
@@ -177,12 +177,12 @@ public sealed partial class BrowserRegressionTests
             var library = page.Locator(".segment-library");
             await Assertions.Expect(library.GetByRole(AriaRole.Link, new() { Name = "Waterside stretch", Exact = true }).First).Not.ToBeVisibleAsync();
             var parentBranch = library.Locator("li.segment-branch").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { Name = "Two park laps", Exact = true }) }).First;
-            await parentBranch.Locator("summary").First.FocusAsync();
-            await parentBranch.Locator("summary").First.PressAsync("Enter");
+            await parentBranch.Locator(".branch-toggle").First.FocusAsync();
+            await parentBranch.Locator(".branch-toggle").First.PressAsync("Enter");
             await Assertions.Expect(parentBranch.GetByRole(AriaRole.Link, new() { Name = "Waterside stretch", Exact = true })).ToBeVisibleAsync();
             await Assertions.Expect(parentBranch.GetByText("Shared in 2 segments", new() { Exact = true })).ToBeVisibleAsync();
             var childBranch = parentBranch.Locator("li.segment-branch").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { Name = "Waterside stretch", Exact = true }) }).First;
-            await childBranch.Locator("summary").ClickAsync();
+            await childBranch.Locator(".branch-toggle").ClickAsync();
             await Assertions.Expect(childBranch.GetByRole(AriaRole.Link, new() { Name = "Last straight", Exact = true })).ToBeVisibleAsync();
             foreach (var width in new[] { 320, 375, 768, 1280, 1920 })
             {

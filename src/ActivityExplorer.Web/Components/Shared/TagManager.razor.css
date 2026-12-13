@@ -1,5 +1,4 @@
 .tag-manager { min-width: 0; }
-.tag-manager > summary { width: fit-content; min-height: 36px; padding: 5px 0; color: var(--green); font-weight: 700; cursor: pointer; }
 .tag-manager-content { padding-top: 12px; }
 .managed-tag-search { max-width: 360px; margin-bottom: 12px; }
 .managed-tag-search input { width: 100%; min-width: 0; }

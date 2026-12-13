@@ -18,37 +18,39 @@
                 }
             </ul>
         }
-        <button @ref="_editButton" class="button" type="button" aria-expanded="@(_editing ? "true" : "false")" aria-controls="@_editorId" disabled="@_busy" @onclick="ToggleEditorAsync">@(_editing ? "Cancel tag changes" : "Edit tags")</button>
+        <PacePanel @ref="_panel" @key="_identity" Title="Edit tags" Icon="tag" Lazy="true" OnOpen="BeginEdit" OnDismiss="EndEdit">
+            <StatusMessage Message="@_message" IsError="@_error" />
+            <div class="tag-editor" aria-busy="@_busy">
+                @if (!_loaded)
+                {
+                    <p role="status">Loading tags...</p>
+                }
+                else if (_loadFailed)
+                {
+                    <button class="button" type="button" disabled="@_busy" @onclick="LoadTagsAsync">Try again</button>
+                }
+                else
+                {
+                    <TagPicker Tags="_available" SelectedIds="_selectedIds" Changed="SelectTags" Label="Tags for this activity" Disabled="_busy" />
+                    <form class="tag-create-form" @onsubmit="CreateTagAsync" @onsubmit:preventDefault>
+                        <label><span>New tag name</span><input maxlength="80" @bind="_newName" disabled="@_busy" /></label>
+                        <button class="button" type="submit" disabled="@_busy">Create tag</button>
+                    </form>
+                    <div class="button-row">
+                        <button class="button primary" type="button" disabled="@_busy" @onclick="SaveAsync">@(_busy ? "Saving..." : "Save tags")</button>
+                        @if (_error)
+                        {
+                            <button class="button" type="button" disabled="@_busy" @onclick="ReloadActivity">Reload activity</button>
+                        }
+                    </div>
+                }
+            </div>
+        </PacePanel>
     </div>
-    <StatusMessage Message="@_message" IsError="@_error" />
-    @if (!_editing && _error) { <button class="button" type="button" disabled="@_busy" @onclick="ReloadActivity">Reload activity</button> }
-    @if (_editing)
+    @if (!_editing && _error)
     {
-        <div id="@_editorId" class="tag-editor" aria-busy="@_busy">
-            @if (!_loaded)
-            {
-                <p role="status">Loading tags...</p>
-            }
-            else if (_loadFailed)
-            {
-                <button class="button" type="button" disabled="@_busy" @onclick="LoadTagsAsync">Try again</button>
-            }
-            else
-            {
-                <TagPicker Tags="_available" SelectedIds="_selectedIds" Changed="SelectTags" Label="Tags for this activity" Disabled="_busy" />
-                <form class="tag-create-form" @onsubmit="CreateTagAsync" @onsubmit:preventDefault>
-                    <label><span>New tag name</span><input maxlength="80" @bind="_newName" disabled="@_busy" /></label>
-                    <button class="button" type="submit" disabled="@_busy">Create tag</button>
-                </form>
-                <div class="button-row">
-                    <button class="button primary" type="button" disabled="@_busy" @onclick="SaveAsync">@(_busy ? "Saving..." : "Save tags")</button>
-                    @if (_error)
-                    {
-                        <button class="button" type="button" disabled="@_busy" @onclick="ReloadActivity">Reload activity</button>
-                    }
-                </div>
-            }
-        </div>
+        <StatusMessage Message="@_message" IsError="true" />
+        <button class="button" type="button" disabled="@_busy" @onclick="ReloadActivity">Reload activity</button>
     }
 </section>
 
@@ -64,9 +66,8 @@
     private (Guid Owner, Guid Activity, long Version)? _identity;
     private string _newName = "";
     private string? _message;
-    private bool _editing, _loaded, _loadFailed, _busy, _error, _disposed, _focusEdit;
-    private ElementReference _editButton;
-    private readonly string _editorId = $"activity-tag-editor-{Guid.NewGuid():N}";
+    private bool _editing, _loaded, _loadFailed, _busy, _error, _disposed;
+    private PacePanel _panel = default!;
     private CancellationTokenSource _cancellation = new();
 
     protected override async Task OnParametersSetAsync()
@@ -78,27 +79,26 @@
         _cancellation = new();
         _identity = identity;
         _selectedIds = Tags.Select(tag => tag.Id).ToArray();
-        _editing = _busy = _error = _loadFailed = _focusEdit = false;
+        _editing = _busy = _error = _loadFailed = false;
         _message = null;
         _newName = "";
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private async Task BeginEdit()
     {
-        if (!_focusEdit) return;
-        _focusEdit = false;
-        await _editButton.FocusAsync();
-    }
-
-    private async Task ToggleEditorAsync()
-    {
+        _editing = true;
         if (_busy) return;
-        _editing = !_editing;
-        _message = null;
         _newName = "";
         _selectedIds = Tags.Select(tag => tag.Id).ToArray();
-        if (_editing) await LoadTagsAsync();
-        else _focusEdit = true;
+        await LoadTagsAsync();
+    }
+
+    private void EndEdit()
+    {
+        if (!_editing) return;
+        _editing = false;
+        _message = null;
+        _error = false;
     }
 
     private async Task LoadTagsAsync()
@@ -181,6 +181,7 @@
             saved = true;
             if (_disposed || token.IsCancellationRequested) return;
             _editing = false;
+            await _panel.CloseAsync();
             await Changed.InvokeAsync();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -200,7 +201,7 @@
 
     private void ReloadActivity() => Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
 
-    public ValueTask FocusAsync() => _editButton.FocusAsync();
+    public ValueTask FocusAsync() => _panel.FocusTriggerAsync();
 
     public void Dispose()
     {

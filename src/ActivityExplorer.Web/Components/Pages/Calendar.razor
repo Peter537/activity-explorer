@@ -9,7 +9,7 @@
 
 <PageTitle>Training calendar - Activity Explorer</PageTitle>
 <PageHeader Title="Training calendar" Summary="See your active days and open the activities behind each one.">
-    <Actions>@if (_error is null) { <a class="button" href="@DashboardUrl">Progress dashboard</a> }</Actions>
+    <Actions>@if (_error is null) { <a class="button" href="@YearUrl"><PaceIcon Name="year" /> Year view</a> <a class="button" href="@DashboardUrl">Progress dashboard</a> }</Actions>
 </PageHeader>
 @if (ProfileState.SelectedOwnerId is { } searchOwner)
 {
@@ -84,7 +84,7 @@
                                 <time datetime="@IsoDate(day.Date)">@day.Date.Day</time>
                                 @if (day.Totals.ActivityCount > 0)
                                 {
-                                    @foreach (var sport in day.Sports) { <span class="calendar-sport"><i class="sport-dot @sport.Sport.ToString().ToLowerInvariant()" aria-hidden="true"></i>@sport.Sport <strong>@sport.Count</strong></span> }
+                                    @foreach (var sport in day.Sports) { <span class="calendar-sport @sport.Sport.ToString().ToLowerInvariant()"><PaceIcon Name="@sport.Sport.ToString()" Size="15" />@sport.Sport <strong>@sport.Count</strong></span> }
                                     <strong class="day-distance">@Format.Distance(day.Totals.DistanceMeters)</strong>
                                     <small>@Format.Duration(day.Totals.MovingSeconds)</small>
                                     <small>@($"{day.Totals.ElevationMeters:N0} m ascent")</small>
@@ -111,7 +111,7 @@
                             <time datetime="@IsoDate(day.Date)"><strong>@day.Date.ToString("ddd")</strong><span>@day.Date.Day</span></time>
                             <div class="list-day-sports">
                                 @if (day.Totals.ActivityCount == 0) { <span class="muted">No activities</span> }
-                                @foreach (var sport in day.Sports) { <span class="calendar-sport"><i class="sport-dot @sport.Sport.ToString().ToLowerInvariant()" aria-hidden="true"></i>@sport.Sport <strong>@sport.Count</strong></span> }
+                                @foreach (var sport in day.Sports) { <span class="calendar-sport @sport.Sport.ToString().ToLowerInvariant()"><PaceIcon Name="@sport.Sport.ToString()" Size="15" />@sport.Sport <strong>@sport.Count</strong></span> }
                             </div>
                             @if (day.Totals.ActivityCount > 0)
                             { <div class="list-day-totals"><strong>@Format.Distance(day.Totals.DistanceMeters)</strong><span>@Format.Duration(day.Totals.MovingSeconds)</span><span>@($"{day.Totals.ElevationMeters:N0} m ascent")</span></div> }
@@ -243,6 +243,8 @@
         return ActivitySearchQuery.Build("/calendar", ReadSharedCriteria(Sport, ProfileState.SelectedOwnerId),
             ProfileState.SelectedOwnerId, CalendarFields(_monthInput, _view));
     }
+    private string YearUrl => ActivitySearchQuery.Build("/year", CalendarLinkCriteria, ProfileState.SelectedOwnerId,
+        new Dictionary<string, string?> { ["month"] = _calendar?.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture) });
     private string DayUrl(DateOnly day) => ActivitySearchQuery.Build("/activities", CalendarLinkCriteria, ProfileState.SelectedOwnerId,
         new Dictionary<string, string?> { ["from"] = IsoDate(day), ["to"] = IsoDate(day) });
     private static string IsoDate(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

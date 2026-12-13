@@ -24,8 +24,14 @@ else if (_activity is null)
 }
 else
 {
-    <PageHeader Title="@_activity.Summary.Title" Summary="@(_activity.Summary.StartTime.ToLocalTime().ToString("F"))">
-        <Metadata><span>@_activity.Summary.Sport</span><span>@_activity.Summary.OwnerName</span></Metadata>
+    <div class="activity-workspace">
+    <PageHeader Title="@_activity.Summary.Title" Summary="@ActivityDate(_activity.Summary)">
+        <Metadata>
+            <span class="activity-sport @_activity.Summary.Sport.ToString().ToLowerInvariant()"><PaceIcon Name="@_activity.Summary.Sport.ToString()" /> @_activity.Summary.Sport</span>
+            <span>@_activity.Summary.OwnerName</span>
+            @if (_activity.GearName is not null) { <span>@_activity.GearName</span> }
+            @if (_activity.Summary.DeviceName is not null) { <span>@_activity.Summary.DeviceName</span> }
+        </Metadata>
         <Actions>
             @if (CanCreateSegment)
             {
@@ -41,11 +47,12 @@ else
     </PageHeader>
     <ActivityTagEditor @ref="_tagEditor" OwnerId="_activity.Summary.OwnerId" ActivityId="Id" Tags="_activity.Summary.Tags"
                        MutationVersion="_activity.Summary.MutationVersion" Changed="TagsChangedAsync" />
-    <nav class="section-jumps" aria-label="Activity sections">
-        @if (HasMap) { <a href="@ActivityUrl("activity-map")">Map</a> }
-        <a href="@ActivityUrl("activity-streams")">Streams</a>
-        <a href="@ActivityUrl("activity-details")">Details</a>
-        <a href="@ActivityUrl("activity-sources")">Sources</a>
+    <nav class="section-jumps section-links" aria-label="Activity sections">
+        @if (HasMap) { <a href="@ActivityUrl("activity-map")"><PaceIcon Name="map" Size="16" /> Map</a> }
+        <a href="@ActivityUrl("activity-streams")"><PaceIcon Name="pulse" Size="16" /> Streams</a>
+        <a href="@ActivityUrl("activity-details")"><PaceIcon Name="rows" Size="16" /> Details</a>
+        <a href="@ActivityUrl("activity-laps")"><PaceIcon Name="segments" Size="16" /> Laps &amp; efforts</a>
+        <a href="@ActivityUrl("activity-sources")"><PaceIcon Name="layers" Size="16" /> Sources</a>
     </nav>
     @if (_deleteActivity is { } deleteActivity)
     {
@@ -89,10 +96,11 @@ else
     }
     @if (HasMap)
     {
-        <section id="activity-map" class="panel flush map-panel"><MapCanvas @key="(Id, _activity.StreamFingerprint)" ActivityTrack="_fullMapProjection" ActivitySelection="_rangeAnalysis?.Map" CssClass="detail-map" Label="Activity track map" /></section>
+        <section id="activity-map" tabindex="-1" class="panel flush map-panel"><MapCanvas @key="(Id, _activity.StreamFingerprint)" ActivityTrack="_fullMapProjection" ActivitySelection="_rangeAnalysis?.Map" CssClass="detail-map" Label="Activity track map" /></section>
     }
-    <div id="activity-streams" class="panel-heading chart-controls">
-        <div><h2>Detailed streams</h2><p class="muted">Move across any chart to compare every recorded stream at the same point.</p></div>
+    <div class="stream-tools">
+    <div id="activity-streams" tabindex="-1" class="panel-heading chart-controls">
+        <div><h2>Detailed streams</h2></div>
         <div class="button-row">
             <button class="@AxisButton(ChartAxisKind.ElapsedTime)" aria-pressed="@(_axis == ChartAxisKind.ElapsedTime ? "true" : "false")" @onclick="() => SetAxis(ChartAxisKind.ElapsedTime)">Elapsed time</button>
             <button class="@AxisButton(ChartAxisKind.Distance)" aria-pressed="@(_axis == ChartAxisKind.Distance ? "true" : "false")" @onclick="() => SetAxis(ChartAxisKind.Distance)">Distance</button>
@@ -129,6 +137,7 @@ else
             <ActivityRangeSummary Analysis="_rangeAnalysis" Sport="_activity.Summary.Sport" Busy="_rangeBusy" />
         </div>
     }
+    </div>
     <section class="chart-grid synchronized-charts" data-axis-kind="@(_axis == ChartAxisKind.Distance ? "distance" : "time")">
         @if (!IsRowing || HasElevation)
         {
@@ -143,7 +152,9 @@ else
         <TimeSeriesChart Title="Respiration" Unit="brpm" Points="_activity.Points" Selector="@(point => point.RespirationRate)" Axis="_axis" Selection="_range" RangeSelectionEnabled="_selectingRange" SelectionSection="SelectedSection" SelectionChanged="ChangeRange" RangeStreamIdentity="@_activity.StreamFingerprint" />
         <TimeSeriesChart Title="Temperature" Unit="deg C" Points="_activity.Points" Selector="@(point => point.TemperatureCelsius)" Axis="_axis" Selection="_range" RangeSelectionEnabled="_selectingRange" SelectionSection="SelectedSection" SelectionChanged="ChangeRange" RangeStreamIdentity="@_activity.StreamFingerprint" />
     </section>
-    <section id="activity-details" class="detail-groups">
+    <section id="activity-details" tabindex="-1" class="stream-details">
+        <h2>Recording details</h2>
+        <section class="detail-groups">
         <article class="panel"><h2>Timing</h2><dl class="detail-list"><dt>Timer time</dt><dd>@DurationOrDash(_activity.Rich.TimerSeconds)</dd><dt>Moving time</dt><dd>@Format.Duration(_activity.Summary.MovingSeconds) <small>@MovingLabel</small></dd><dt>Elapsed time</dt><dd>@Format.Duration(_activity.ElapsedSeconds)</dd></dl></article>
         @if (HasRecordedPower)
         {
@@ -182,6 +193,7 @@ else
         <article class="panel"><h2>Temperature & respiration</h2><dl class="detail-list"><dt>Average temperature</dt><dd>@Value(_activity.Rich.AverageTemperature, "deg C", 1)</dd><dt>Minimum / maximum</dt><dd>@Range(_activity.Rich.MinTemperature, _activity.Rich.MaxTemperature, "deg C")</dd><dt>Average respiration</dt><dd>@Value(_activity.Rich.AverageRespiration, "brpm", 1)</dd><dt>Minimum / maximum</dt><dd>@Range(_activity.Rich.MinRespiration, _activity.Rich.MaxRespiration, "brpm")</dd></dl></article>
         <article class="panel"><h2>Training effect</h2><dl class="detail-list"><dt>Aerobic</dt><dd>@Value(_activity.Rich.AerobicTrainingEffect, "", 1)</dd><dt>Anaerobic</dt><dd>@Value(_activity.Rich.AnaerobicTrainingEffect, "", 1)</dd><dt>Training load</dt><dd>@Value(_activity.Rich.TrainingLoad, "", 0)</dd></dl></article>
         <article class="panel"><h2>Calories</h2><dl class="detail-list"><dt>Total</dt><dd>@Value(_activity.Calories, "kcal", 0)</dd><dt>Resting / metabolic</dt><dd>@Value(_activity.Rich.RestingCalories, "kcal", 0)</dd><dt>Derived active</dt><dd>@Value(_activity.Rich.ActiveCalories, "kcal", 0)</dd></dl><p class="muted compact-note">Active calories are derived only when total and metabolic calories both exist in the FIT source.</p></article>
+        </section>
     </section>
     <section class="panel form-panel">
         <div class="panel-heading"><div><h2>Custom metrics</h2><p class="muted">Local display-only values never affect records, trends, or segment efforts.</p></div></div>
@@ -206,7 +218,7 @@ else
         </div>
         <div class="button-row"><button class="button primary" @onclick="SaveMetric">@(_editingMetricId.HasValue ? "Update metric" : "Add metric")</button>@if (_editingMetricId.HasValue) { <button class="button" @onclick="CancelMetricEdit">Cancel</button> }</div>
     </section>
-    <section class="dashboard-grid">
+    <section id="activity-laps" tabindex="-1" class="dashboard-grid">
         <article class="panel">
             <div class="panel-heading"><h2>Laps</h2></div>
             @if (_activity.Laps.Count == 0) { <p class="muted">No lap data in the source.</p> }
@@ -232,16 +244,28 @@ else
             <button class="button" disabled="@(!_activity.Summary.HasGps)" @onclick="CreateRoute">Create route</button>
         </article>
     </section>
-    <section id="activity-sources" class="panel">
-        <div class="panel-heading"><h2>Source files</h2></div>
+    <section id="activity-sources" tabindex="-1" class="panel">
+        <h2>Source files</h2>
         @foreach (var source in _activity.Sources)
         {
             <div class="compact-row"><span><strong>@source.Name</strong><small>@($"{source.Provider} | {source.AcquisitionMethod} | parser v{source.ParserVersion} | {source.Length / 1024d / 1024d:N1} MB")@if (!string.IsNullOrWhiteSpace(source.ExternalActivityId)) { <text> | activity @source.ExternalActivityId</text> }</small></span><span>@source.ImportedAt.ToLocalTime().ToString("g")</span><a href="@($"/internal/originals/{source.Id}")">Download original</a></div>
         }
     </section>
+    </div>
 }
 
 @code {
+    private string ActivityDate(ActivitySummary activity)
+    {
+        var zone = ProfileState.Profiles.FirstOrDefault(p => p.Id == activity.OwnerId)?.TimeZoneId;
+        try
+        {
+            var resolved = ReportingTimeZone.Resolve(zone);
+            return $"{TimeZoneInfo.ConvertTime(activity.StartTime, resolved):f} · {resolved.Id}";
+        }
+        catch (InvalidOperationException) { return $"{activity.StartTime.UtcDateTime:f} · UTC"; }
+    }
+
     [Parameter] public Guid Id { get; set; }
     [SupplyParameterFromQuery(Name = "range")] public string? QueryRange { get; set; }
     [SupplyParameterFromQuery(Name = "stream")] public string? QueryStream { get; set; }

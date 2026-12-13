@@ -108,7 +108,7 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(page.GetByLabel("From", new() { Exact = true })).ToHaveValueAsync("2026-01-03");
 
             await page.GotoAsync(origin + customQuery, new() { WaitUntil = WaitUntilState.NetworkIdle });
-            var captures = Path.Combine(FindRepositoryRoot(), "artifacts", "reporting-ui");
+            var captures = Path.Combine(CaptureRoot(FindRepositoryRoot()), "reporting-ui");
             Directory.CreateDirectory(captures);
             foreach (var width in new[] { 320, 360, 375, 768, 1121, 1280, 1920 })
             {
@@ -147,7 +147,9 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(page.Locator(".delete-confirmation")).ToContainTextAsync("exact snapshot contains 30 activities");
             await AddReportingLateImportAsync(dataRoot, seed.EastOwner);
             await page.GetByRole(AriaRole.Button, new() { Name = "Permanently delete 30 activities", Exact = true }).ClickAsync();
-            await Assertions.Expect(page.GetByText("Reporting imported after confirmation", new() { Exact = true })).ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator(".activity-row")).ToHaveCountAsync(1);
+            await Assertions.Expect(page.Locator(".activity-row .activity-title strong")).ToHaveTextAsync("Reporting imported after confirmation");
+            await Assertions.Expect(page.Locator(".activity-preview h3")).ToHaveTextAsync("Reporting imported after confirmation");
             await AssertReportingTotalsAsync(page, "1", $"{5d:N1} km", "1:00:00", "10 m");
             await using (var db = new ExplorerDbContext(ReportingBrowserOptions(dataRoot)))
                 await db.Owners.Where(owner => owner.Id == seed.EastOwner)

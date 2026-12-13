@@ -8,9 +8,12 @@
 @using System.Text.Json.Serialization
 
 <PageTitle>Imports - Activity Explorer</PageTitle>
-<PageHeader Title="Imports" Summary="Stream files into a durable local queue. Accepted activity originals are preserved in private storage." />
+<PageHeader Title="Imports" Summary="Add files to your local library. Activity originals stay in private storage.">
+    <Actions><a class="button" href="@(Navigation.Uri.Split('#')[0] + "#import-history")"><PaceIcon Name="clock" /> Import history</a></Actions>
+</PageHeader>
 <section class="card-grid import-workflows">
     <article class="panel form-panel">
+        <div class="pace-tile"><PaceIcon Name="layers" Size="23" /></div>
         <h2>Official account-export ZIP</h2>
         <p class="muted">Recognizes both <code>DI_Connect-fitness-Uploaded-Files</code> and <code>DI-Connect-Uploaded-Files</code> folder forms, including nested activity archives, while ignoring unrelated wellness files.</p>
         @if (ProfileState.Profiles.Count == 0)
@@ -28,6 +31,7 @@
         }
     </article>
     <article class="panel form-panel">
+        <div class="pace-tile"><PaceIcon Name="up" Size="23" /></div>
         <h2>Multi-file import</h2>
         @if (ProfileState.Profiles.Count == 0)
         {
@@ -42,6 +46,7 @@
         }
     </article>
     <article class="panel guide-panel">
+        <div class="pace-tile"><PaceIcon Name="refresh" Size="23" /></div>
         <h2>Watch a computer folder</h2>
         <p class="muted">This imports stable files manually copied to the computer. It does not sync from a watch or phone and never moves or deletes your files.</p>
         <label><span>Absolute folder path</span><input @bind="_folderPath" placeholder="C:\Activities or /path/to/activities" /></label>
@@ -66,11 +71,11 @@
         @if (_uploadItems.Any(item => item.Outcome != UploadOutcome.Queued)) { <p>Select files again to retry. Check import history before retrying an unknown outcome; it may already be queued.</p> }
     </section>
 }
-<details class="panel import-history" open="@HistoryHasFilters">
-    <summary>
-        <span>Import history</span>
+<section id="import-history" class="panel import-history" tabindex="-1">
+    <div class="panel-heading">
+        <h2>Import history</h2>
         <small>@(_history is null ? "Newest imports" : $"{_history.Total} total")</small>
-    </summary>
+    </div>
     <div class="import-history-content">
         <form class="filter-bar" aria-label="Import history filters" @onsubmit="ApplyHistoryFilters" @onsubmit:preventDefault>
             <label><span>Search imports</span><input type="search" @bind="_historySearch" @bind:event="oninput" @bind:after="HistoryFiltersChanged" /></label>
@@ -85,41 +90,60 @@
         <p class="muted">Imported dates use each profile’s reporting timezone. Linked results show currently retained source associations.</p>
         @if (_historyDirty) { <p class="notice" role="status">Apply history filters to update these results.</p> }
         <div class="import-history-toolbar">
-            <p class="muted">Newest first. Expand long processing summaries only when you need them.</p>
+            <p class="muted">Newest first</p>
             <button class="text-button" disabled="@_historyBusy" @onclick="LoadHistory">@(_historyBusy ? "Refreshing history..." : "Refresh")</button>
         </div>
         @if (_historyError is not null) { <StatusMessage Message="@_historyError" IsError="true" /> }
         else if (_history is null) { <div class="loading" role="status">Loading import history...</div> }
         else if (_history.Items.Count == 0) { <p class="muted">@(HistoryHasFilters ? "No imports match these filters." : "No imports yet.")</p> }
-        @foreach (var import in _history?.Items ?? [])
+        @if (_history is { Items.Count: > 0 } && _historyError is null)
         {
-            <article class="import-entry">
-                <div class="import-entry-heading">
-                    <div><strong>@import.DisplayName</strong><small>@import.OwnerName - @ImportKind(import) - @ImportTimeText(import)</small></div>
-                    <span class="status-badge @StatusClass(import.Status)" aria-label="Import status: @StatusText(import.Status)">@StatusText(import.Status)</span>
-                </div>
-                <dl class="import-stats">
-                    <div><dt>Files</dt><dd>@import.FilesDiscovered</dd></div><div><dt>Created</dt><dd>@import.Created</dd></div><div><dt>Enriched</dt><dd>@import.Updated</dd></div><div><dt>Skipped</dt><dd>@import.Skipped</dd></div>
-                </dl>
-                @if (import.LinkedActivityCount + import.LinkedRouteCount > 0)
+            <table class="import-table" aria-label="Import history">
+                <thead><tr><th scope="col">Import</th><th scope="col">Status</th><th scope="col">Files</th><th scope="col">Results</th><th scope="col"><span class="visually-hidden">Report</span></th></tr></thead>
+                <tbody>
+                @foreach (var import in _history.Items)
                 {
-                    <nav class="workflow-actions" aria-label="Linked import results">
-                        @if (import.LinkedActivityCount > 0) { <a class="button" href="@LinkedImportUrl("/activities", import)">View linked activities</a><span>@import.LinkedActivityCount activities</span> }
-                        @if (import.LinkedRouteCount > 0) { <a class="button" href="@LinkedImportUrl("/routes", import)">View linked routes</a><span>@import.LinkedRouteCount routes</span> }
-                    </nav>
+                    <tr @key="import.Id" class="import-entry">
+                        <th scope="row" class="import-entry-heading">
+                            <strong>@import.DisplayName</strong>
+                            <small>@import.OwnerName · @ImportKind(import) · @ImportTimeText(import)</small>
+                        </th>
+                        <td><span class="status-badge @StatusClass(import.Status)" aria-label="Import status: @StatusText(import.Status)">@StatusText(import.Status)</span>
+                            @if (import.Warnings > 0) { <small>@import.Warnings @(import.Warnings == 1 ? "warning" : "warnings")</small> }
+                        </td>
+                        <td class="file-count">@import.FilesDiscovered</td>
+                        <td>
+                            @if (import.LinkedActivityCount + import.LinkedRouteCount > 0)
+                            {
+                                <nav aria-label="Linked import results">
+                                    @if (import.LinkedActivityCount > 0) { <a href="@LinkedImportUrl("/activities", import)">@import.LinkedActivityCount @(import.LinkedActivityCount == 1 ? "activity" : "activities")<span class="visually-hidden"> from @import.DisplayName</span></a> }
+                                    @if (import.LinkedRouteCount > 0) { <a href="@LinkedImportUrl("/routes", import)">@import.LinkedRouteCount @(import.LinkedRouteCount == 1 ? "route" : "routes")<span class="visually-hidden"> from @import.DisplayName</span></a> }
+                                </nav>
+                            }
+                            else { <span class="muted">No linked results</span> }
+                        </td>
+                        <td>
+                            <PacePanel Title="Import report" Label="Report" AccessibleLabel="@($"Report for {import.DisplayName}, {ImportTimeText(import)}")" Lazy="true">
+                                <h3>@import.DisplayName</h3>
+                                <p class="muted">@ImportTimeText(import) · @import.OwnerName · @ImportKind(import)</p>
+                                <p>@StatusText(import.Status) · @import.Warnings @(import.Warnings == 1 ? "warning" : "warnings")</p>
+                                <dl class="import-stats">
+                                    <div><dt>Files</dt><dd>@import.FilesDiscovered</dd></div><div><dt>Created</dt><dd>@import.Created</dd></div><div><dt>Enriched</dt><dd>@import.Updated</dd></div><div><dt>Skipped</dt><dd>@import.Skipped</dd></div>
+                                </dl>
+                                @if (!string.IsNullOrWhiteSpace(import.Summary)) { <p class="import-summary">@import.Summary</p> }
+                            </PacePanel>
+                        </td>
+                    </tr>
                 }
-                @if (import.Summary is not null)
-                {
-                    <details class="import-summary"><summary>View processing summary</summary><p>@import.Summary</p></details>
-                }
-            </article>
+                </tbody>
+            </table>
         }
         @if (_history is not null && _history.Items.Count < _history.Total)
         {
             <div class="history-more"><span>Showing @_history.Items.Count of @_history.Total</span><button class="button" disabled="@(_historyBusy || _historyDirty)" @onclick="ShowMore">@(_historyBusy ? "Loading more..." : "Show 10 more")</button></div>
         }
     </div>
-</details>
+</section>
 
 @code {
     private readonly string _garminInputId = $"garmin-upload-{Guid.NewGuid():N}";

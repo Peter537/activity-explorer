@@ -44,8 +44,8 @@ public sealed partial class BrowserRegressionTests
             page.PageError += (_, error) => errors.Add(error);
             await page.GotoAsync(origin + "/imports", new() { WaitUntil = WaitUntilState.NetworkIdle });
             await page.GetByRole(AriaRole.Combobox, new() { Name = "Profile selector" }).SelectOptionAsync(seed.ImportOwner.ToString());
-            var history = page.Locator("details.import-history");
-            await history.Locator("summary").First.ClickAsync();
+            var history = page.Locator("section.import-history");
+            await Assertions.Expect(history.Locator(".import-table")).ToBeVisibleAsync();
             await Assertions.Expect(history.Locator(".import-entry")).ToHaveCountAsync(10);
             await Assertions.Expect(history.GetByText("Archive target 01", new() { Exact = true })).ToHaveCountAsync(0);
             var filters = page.GetByRole(AriaRole.Form, new() { Name = "Import history filters", Exact = true });
@@ -58,7 +58,7 @@ public sealed partial class BrowserRegressionTests
             await filters.GetByLabel("Imported to", new() { Exact = true }).FillAsync("2026-01-02");
             await filters.GetByRole(AriaRole.Button, new() { Name = "Apply history filters", Exact = true }).ClickAsync();
             await Assertions.Expect(history.Locator(".import-entry")).ToHaveCountAsync(10);
-            await Assertions.Expect(history.Locator("summary").First.Locator("small")).ToHaveTextAsync("16 total");
+            await Assertions.Expect(history.Locator(".panel-heading small")).ToHaveTextAsync("16 total");
             await history.GetByRole(AriaRole.Button, new() { Name = "Show 10 more", Exact = true }).ClickAsync();
             await Assertions.Expect(history.Locator(".import-entry")).ToHaveCountAsync(16);
             await Assertions.Expect(page).ToHaveURLAsync(new Regex("[?&]limit=20(?:&|$)"));
@@ -71,7 +71,11 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(history.Locator(".import-entry")).ToHaveCountAsync(16);
             var target = history.Locator(".import-entry").Filter(new() { HasText = "Archive target 01" });
             await Assertions.Expect(target.Locator(".import-entry-heading small")).ToContainTextAsync(new DateTime(2026, 1, 2, 0, 30, 0).ToString("g", CultureInfo.CurrentCulture));
-            await target.GetByRole(AriaRole.Link, new() { Name = "View linked activities", Exact = true }).ClickAsync();
+            await target.GetByRole(AriaRole.Button, new() { Name = "Report for Archive target 01" }).ClickAsync();
+            await Assertions.Expect(target.Locator("dialog .import-stats")).ToBeVisibleAsync();
+            await page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(target.Locator(".panel-trigger")).ToBeFocusedAsync();
+            await target.GetByRole(AriaRole.Link, new() { Name = "2 activities from Archive target 01", Exact = true }).ClickAsync();
             await Assertions.Expect(page.Locator(".activity-totals dd").First).ToHaveTextAsync("2");
             Assert.Equal(seed.LinkedActivities.Order(), (await OrganizationVisibleIdsAsync(page)).Order());
             Assert.Contains($"importBatch={seed.LinkedBatch}", page.Url, StringComparison.Ordinal);
@@ -92,7 +96,7 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(page.Locator(".activity-totals dd").First).ToHaveTextAsync("2");
             await page.GoBackAsync();
             await Assertions.Expect(history.Locator(".import-entry")).ToHaveCountAsync(16);
-            await target.GetByRole(AriaRole.Link, new() { Name = "View linked routes", Exact = true }).ClickAsync();
+            await target.GetByRole(AriaRole.Link, new() { Name = "1 route from Archive target 01", Exact = true }).ClickAsync();
             await Assertions.Expect(page.Locator(".entity-card h2")).ToHaveTextAsync(["Linked route"]);
             await Assertions.Expect(page.Locator(".entity-card")).ToHaveAttributeAsync("href", $"/routes/{seed.LinkedRoute}");
             await page.GoBackAsync();

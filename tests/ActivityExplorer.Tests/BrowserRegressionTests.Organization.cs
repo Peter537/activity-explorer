@@ -47,9 +47,9 @@ public sealed partial class BrowserRegressionTests
             await page.GetByLabel("Profile selector").SelectOptionAsync(seed.EastOwner.ToString());
 
             var manager = page.Locator(".tag-manager");
-            await manager.Locator("summary").FocusAsync();
+            await manager.Locator(".panel-trigger").FocusAsync();
             await page.Keyboard.PressAsync("Enter");
-            await Assertions.Expect(manager).ToHaveAttributeAsync("open", "");
+            await Assertions.Expect(manager.Locator("dialog")).ToBeVisibleAsync();
             await manager.GetByLabel("New tag name", new() { Exact = true }).FillAsync("  Tempo  ");
             await manager.GetByRole(AriaRole.Button, new() { Name = "Create tag", Exact = true }).ClickAsync();
             await Assertions.Expect(manager.GetByRole(AriaRole.Status)).ToContainTextAsync("Tag created.");
@@ -68,7 +68,7 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(review).ToContainTextAsync("1 saved search will need repair");
             await AssertOrganizationResponsiveAsync(page, "tag-management-review");
             await review.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).ClickAsync();
-            await Assertions.Expect(manager.Locator("summary")).ToBeFocusedAsync();
+            await Assertions.Expect(manager.Locator(".close-panel")).ToBeFocusedAsync();
             await manager.GetByRole(AriaRole.Button, new() { Name = "Delete tag Tempo sessions", Exact = true }).ClickAsync();
             await review.GetByRole(AriaRole.Button, new() { Name = "Permanently delete tag", Exact = true }).ClickAsync();
             await Assertions.Expect(manager.GetByRole(AriaRole.Status)).ToContainTextAsync("Tag deleted.");
@@ -128,7 +128,11 @@ public sealed partial class BrowserRegressionTests
                 Assert.True(await db.Tags.AnyAsync(tag => tag.Id == seed.RecoveryTag));
             }
             await tagEditor.GetByRole(AriaRole.Button, new() { Name = "Edit tags", Exact = true }).ClickAsync();
+            await Assertions.Expect(tagEditor.GetByRole(AriaRole.Dialog, new() { Name = "Edit tags" })).ToBeVisibleAsync();
+            await Assertions.Expect(tagEditor.GetByRole(AriaRole.Button, new() { Name = "Save tags", Exact = true })).ToBeEnabledAsync();
             await Assertions.Expect(tagEditor.GetByRole(AriaRole.Checkbox, new() { Name = "Race", Exact = true })).ToHaveCountAsync(0);
+            await page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(tagEditor.GetByRole(AriaRole.Button, new() { Name = "Edit tags", Exact = true })).ToBeFocusedAsync();
             Assert.Empty(errors);
             Assert.DoesNotContain("Unhandled exception", output.ToString(), StringComparison.OrdinalIgnoreCase);
         }
@@ -147,7 +151,7 @@ public sealed partial class BrowserRegressionTests
 
     private static async Task AssertOrganizationResponsiveAsync(IPage page, string name)
     {
-        var captures = Path.Combine(FindRepositoryRoot(), "artifacts", "organization-ui");
+        var captures = Path.Combine(CaptureRoot(FindRepositoryRoot()), "organization-ui");
         Directory.CreateDirectory(captures);
         foreach (var width in new[] { 320, 360, 375, 768, 1121, 1280, 1920 })
         {

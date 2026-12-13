@@ -50,6 +50,21 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(page.GetByRole(AriaRole.Combobox, new() { Name = "Compare with", Exact = true })).ToHaveValueAsync("prior-year");
 
             const string custom = "/?period=custom&from=2026-01-02&to=2026-01-02";
+            await page.GotoAsync(origin + "/year?month=2026-01&sport=cycling", navigation);
+            await Assertions.Expect(page.Locator(".wheel .guide")).ToHaveCountAsync(365);
+            await Assertions.Expect(page.Locator(".month-picks a")).ToHaveCountAsync(12);
+            await page.GetByLabel("Year metric").SelectOptionAsync("moving");
+            await Assertions.Expect(page).ToHaveURLAsync(new Regex("metric=moving"));
+            await page.Locator(".day-links a[href*='from=2026-01-02']").ClickAsync();
+            await Assertions.Expect(page.Locator(".activity-totals dd").First).ToHaveTextAsync("31");
+            await Assertions.Expect(page.Locator(".preview-dock .activity-preview")).ToBeVisibleAsync();
+            await page.SetViewportSizeAsync(375, 812);
+            await page.Locator(".preview-button").First.ClickAsync();
+            await Assertions.Expect(page.Locator("dialog.preview-sheet")).ToBeVisibleAsync();
+            await page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(page.Locator("dialog.preview-sheet")).Not.ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator(".preview-button").First).ToBeFocusedAsync();
+            await page.SetViewportSizeAsync(1280, 1000);
             await page.GotoAsync(origin + custom, navigation);
             await AssertProgressTotalsAsync(page, "31", $"{473d:N1} km", "33:00:00", "380 m", "1");
             await Assertions.Expect(page.Locator(".progress-totals .metric-card small").First).ToContainTextAsync("percentage unavailable (zero baseline)");
@@ -196,10 +211,12 @@ public sealed partial class BrowserRegressionTests
             await Assertions.Expect(chart.Locator(".chart-tooltip.visible")).ToContainTextAsync("Progress ride");
             await Assertions.Expect(chart.Locator(".chart-tooltip.visible")).ToContainTextAsync("best so far");
             await chart.GetByRole(AriaRole.Slider).FocusAsync();
-            var originalInspection = await chart.Locator(".chart-exact-output").TextContentAsync();
+            var originalInspection = await chart.Locator(".chart-tooltip").TextContentAsync();
             await chart.GetByRole(AriaRole.Slider).PressAsync("ArrowRight");
-            await Assertions.Expect(chart.Locator(".chart-exact-output")).Not.ToHaveTextAsync(originalInspection ?? "");
-            await page.GetByText("View chronological attempts", new() { Exact = true }).ClickAsync();
+            await Assertions.Expect(chart.Locator(".chart-tooltip")).Not.ToHaveTextAsync(originalInspection ?? "");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Table", Exact = true }).ClickAsync();
+            await Assertions.Expect(chart).Not.ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator(".history-table")).ToBeVisibleAsync();
             await page.Locator(".history-table tbody tr").Last.Locator("th a").ClickAsync();
             await Assertions.Expect(page).ToHaveURLAsync(origin + $"/activities/{seed.LastActivity}");
             await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Progress ride 61", Exact = true })).ToBeVisibleAsync();
@@ -370,7 +387,7 @@ public sealed partial class BrowserRegressionTests
 
     private static async Task AssertProgressResponsiveAsync(IPage page, string name)
     {
-        var captures = Path.Combine(FindRepositoryRoot(), "artifacts", "progress-ui");
+        var captures = Path.Combine(CaptureRoot(FindRepositoryRoot()), "progress-ui");
         Directory.CreateDirectory(captures);
         foreach (var width in new[] { 320, 360, 375, 768, 1121, 1280, 1920 })
         {

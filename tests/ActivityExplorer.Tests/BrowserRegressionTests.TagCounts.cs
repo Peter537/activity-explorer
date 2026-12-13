@@ -25,7 +25,7 @@ public sealed partial class BrowserRegressionTests
             await page.GetByLabel("Profile selector").SelectOptionAsync(seed.EastOwner.ToString());
             await Assertions.Expect(page.Locator(".activity-row")).ToHaveCountAsync(25);
             var manager = page.Locator(".tag-manager");
-            await manager.Locator("summary").ClickAsync();
+            await manager.Locator(".panel-trigger").ClickAsync();
             await manager.GetByLabel("New tag name", new() { Exact = true }).FillAsync(tagName);
             await manager.GetByRole(AriaRole.Button, new() { Name = "Create tag", Exact = true }).ClickAsync();
             await Assertions.Expect(manager.GetByRole(AriaRole.Status)).ToContainTextAsync("Tag created.");
@@ -34,6 +34,7 @@ public sealed partial class BrowserRegressionTests
             var count = manager.Locator(".managed-tag .tag-description small");
             await Assertions.Expect(count).ToHaveTextAsync("0 activities");
 
+            await page.Keyboard.PressAsync("Escape");
             await page.Locator(".activity-selector input").Nth(0).CheckAsync();
             await page.Locator(".activity-selector input").Nth(1).CheckAsync();
             await ChangeTagsAsync(add: true);
@@ -51,7 +52,8 @@ public sealed partial class BrowserRegressionTests
             await page.GetByRole(AriaRole.Button, new() { Name = "Permanently delete activity", Exact = true }).ClickAsync();
             await Assertions.Expect(page.GetByText("Permanently deleted 1 activity.", new() { Exact = true })).ToBeVisibleAsync();
             await Assertions.Expect(count).ToHaveTextAsync("0 activities");
-            await Assertions.Expect(manager).ToHaveAttributeAsync("open", "");
+            await manager.Locator(".panel-trigger").ClickAsync();
+            await Assertions.Expect(manager.Locator("dialog")).ToBeVisibleAsync();
             await Assertions.Expect(query).ToHaveValueAsync(tagName);
 
             async Task ChangeTagsAsync(bool add)

@@ -28,7 +28,7 @@ internal static class SparkChartGeometry
 
     public static SparkChartGeometryResult Build(
         IReadOnlyList<double?> values,
-        bool includeZero = false)
+        bool includeZero = false, bool bars = false)
     {
         var indexed = values
             .Select((value, index) => (Value: value, Index: index))
@@ -50,7 +50,7 @@ internal static class SparkChartGeometry
         var samples = indexed.Select(item => new SparkChartSample(
             item.Index,
             item.Value,
-            Width * item.Index / lastValueIndex,
+            bars ? Width * (item.Index + .5) / values.Count : Width * item.Index / lastValueIndex,
             scale.Project(item.Value, Height))).ToArray();
         var pointString = string.Join(" ", samples.Select(sample =>
             $"{Invariant(sample.X)},{Invariant(sample.Y)}"));

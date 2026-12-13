@@ -13,13 +13,13 @@ else
 {
     <PageHeader Title="@_route.Summary.Name" Summary="@_route.Description">
         <Metadata><span>@_route.Summary.Sport</span><span>@_route.Summary.OwnerName</span></Metadata>
-        <Actions><a class="button primary" href="@($"/internal/routes/{Id}.gpx")" download>Export GPX</a></Actions>
+        <Actions><a class="button" href="/routes"><PaceIcon Name="route" /> Routes</a><a class="button primary" href="@($"/internal/routes/{Id}.gpx")" download>Export GPX</a></Actions>
     </PageHeader>
     @if (CleanupPending)
     {
         <StatusMessage Message="The route was imported. File cleanup is pending and will be retried at startup; you can use this route without importing it again." IsWarning="true" />
     }
-    <section class="metric-grid"><MetricCard Label="Distance" Value="@Format.Distance(_route.Summary.DistanceMeters)" /><MetricCard Label="Elevation" Value="@($"{_route.Summary.ElevationMeters:N0} m")" /><MetricCard Label="Track points" Value="@_route.Points.Count.ToString("N0")" /></section>
+    <section class="metric-grid route-stats"><MetricCard Label="Distance" Value="@Format.Distance(_route.Summary.DistanceMeters)" /><MetricCard Label="Elevation" Value="@($"{_route.Summary.ElevationMeters:N0} m")" /><MetricCard Label="Track points" Value="@_route.Points.Count.ToString("N0")" /></section>
     <SegmentCreatorWorkspace SourceId="Id" SourceLabel="route" Points="_route.Points"
                              InitialName="@_route.Summary.Name" Busy="_creating" ErrorMessage="@_message"
                              OnCreate="CreateSegment" />

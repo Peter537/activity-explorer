@@ -39,7 +39,7 @@ public sealed partial class BrowserRegressionTests
         await page.GotoAsync(runtime.Origin + "/mcp/review/" + id);
         await Expect(page.GetByText("Web reviewed tag", new() { Exact = false })).ToBeVisibleAsync();
         await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Approve and apply change" })).ToBeEnabledAsync();
-        var capture = Path.Combine(FindRepositoryRoot(), "artifacts", "mcp-ui");
+        var capture = Path.Combine(CaptureRoot(FindRepositoryRoot()), "mcp-ui");
         Directory.CreateDirectory(capture);
         foreach (var width in new[] { 320, 375, 768, 1280 })
         {

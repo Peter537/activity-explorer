@@ -9,13 +9,15 @@
 @inject IActivityOrganizationService Organization
 
 <PageTitle>World Map - Activity Explorer</PageTitle>
-<PageHeader Title="World Map" Summary="Explore your GPS history, familiar places, and first discoveries." />
+<div class="atlas-heading">
+<PageHeader Title="World Map" />
 <nav class="map-views" aria-label="Map view">
     @foreach (var view in new[] { "lines", "frequency", "exploration" })
     {
-        <a class="button @(_view == view ? "primary" : "")" aria-current="@(_view == view ? "page" : null)" href="@ViewUri(view)">@CultureInfo.InvariantCulture.TextInfo.ToTitleCase(view)</a>
+        <a class="button @(_view == view ? "primary" : "")" aria-current="@(_view == view ? "page" : null)" href="@ViewUri(view)"><PaceIcon Name="@(view == "lines" ? "route" : view == "frequency" ? "layers" : "map")" Size="17" />@CultureInfo.InvariantCulture.TextInfo.ToTitleCase(view)</a>
     }
 </nav>
+</div>
 @if (_view == "lines")
 {
     @if (ProfileState.SelectedOwnerId is { } searchOwner && !_lineSearchLoading)
@@ -29,6 +31,7 @@
         <button class="button" type="button" @onclick="() => ProfileState.Select(owner.Id)">Switch to @owner.DisplayName</button>
     }
 }
+<div class="atlas-tools">
 <form id="map-filters" class="filter-bar map-filters" aria-label="Map filters" @onsubmit="RefreshMap" @onsubmit:preventDefault>
     <label><span>Sport</span><select @bind="_sport" @bind:after="FiltersChanged"><option value="">All sports</option>@foreach (var sport in Format.Sports) { <option value="@sport">@sport</option> }</select></label>
     <ReportingDateFilter Value="_dates" Periods="_periods" Error="@_dateError" Changed="FiltersChanged" ActivitiesOnly="@(_view == "lines")" Disabled="@(_view == "exploration" && _cumulative)" />
@@ -45,6 +48,7 @@
     </fieldset>
     @if (!_showActivities && !_showRoutes && !_showSegments) { <p class="notice" role="status">All Lines layers are hidden. Enable a layer to display its paths.</p> }
 }
+</div>
 @if (_dirty && _hasMap) { <p class="notice" role="status">Apply filters to update these results.</p> }
 @if (_error is not null)
 {
@@ -104,7 +108,7 @@
 }
 @if (_hasMap)
 {
-    <section class="panel flush map-panel">
+    <section class="panel flush map-panel atlas-canvas">
         <MapCanvas @ref="_worldMap" CameraStorageKey="world-map" ActivityUrl="@(_view == "lines" && _showActivities ? LineUrl("activities") : null)" RouteUrl="@(_view == "lines" && _showRoutes ? LineUrl("routes") : null)" SegmentUrl="@(_view == "lines" && _showSegments ? LineUrl("segments") : null)"
                    ExplorationUrl="@ExplorationUrl" ExplorationView="@_view" SelectedCellId="@_selectedCell" SelectedCellIdChanged="SelectCell" ExplorationInvalidated="Retry" ExplorationSummaryChanged="ViewportSummaryChanged"
                    CssClass="world-map" Label="@(_view == "lines" ? "Activity, route, and segment world map" : "GPS activity cells world map")" ShowDisclosure="true" ShowLoadStatus="true" ShowViewportResults="true" />

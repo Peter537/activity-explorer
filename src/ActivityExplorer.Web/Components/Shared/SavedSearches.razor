@@ -1,16 +1,21 @@
 @inject IActivityOrganizationService Organization
 @implements IDisposable
 
-<details class="saved-searches" @key="OwnerId">
-    <summary>Saved searches <span class="muted">@_searches.Count</span></summary>
+@if (!OpenOnly || _searches.Count > 0 || _loadFailed || _error is not null)
+{
+<div class="saved-searches" @key="OwnerId">
+    <PacePanel @ref="_panel" Title="Saved searches" Icon="search" Count="_searches.Count" OnDismiss="Dismiss">
     <StatusMessage Message="@_error" IsError="true" />
     <StatusMessage Message="@_message" />
     @if (_loading) { <p role="status">Loading saved searches...</p> }
     @if (_loadFailed) { <button class="button" @onclick="Load">Retry saved searches</button> }
     <div class="saved-controls">
-        <label><span>Find saved searches</span><input type="search" @bind="_query" @bind:event="oninput" disabled="@(_busy || _loading || Disabled)" /></label>
+        @if (_searches.Count > 0)
+        {
+        <label><span>Find saved searches</span><input type="text" inputmode="search" @bind="_query" @bind:event="oninput" disabled="@(_busy || _loading || Disabled)" /></label>
         <label><span id="@_labelId">Saved search</span><select aria-labelledby="@_labelId" @bind="_selected" @bind:after="SelectedChanged" disabled="@(_busy || _loading || Disabled)"><option value="">Choose a search</option>@foreach (var search in VisibleSearches) { <option @key="search.Id" value="@search.Id">@search.Name@(search.Error is not null || search.MissingTags.Count > 0 ? " — needs repair" : "")</option> }</select></label>
         <button class="button" disabled="@(_busy || Disabled || Selected is null)" @onclick="Open">Open search</button>
+        }
         @if (!OpenOnly)
         {
             <label><span>Search name</span><input @bind="_name" maxlength="120" disabled="@(_busy || Disabled)" /></label>
@@ -59,7 +64,9 @@
             <div class="button-row"><button class="button primary" disabled="@(_busy || Disabled)" @onclick="Repair">Save repaired search and open</button><button class="button" disabled="@_busy" @onclick="() => _repair = null">Cancel repair</button></div>
         </section>
     }
-</details>
+    </PacePanel>
+</div>
+}
 
 @code {
     [Parameter] public Guid OwnerId { get; set; }
@@ -70,6 +77,8 @@
     [Parameter] public IReadOnlyList<TagSummary> Tags { get; set; } = [];
     [Parameter] public EventCallback<SavedSearchCriteria> OnOpen { get; set; }
     private IReadOnlyList<SavedSearchSummary> _searches = [];
+    private PacePanel _panel = default!;
+    private void Dismiss() => _deleteReview = false;
     private Guid _loadedOwner;
     private int _loadedRevision = -1, _generation;
     private string _selected = "", _name = "", _query = "";
@@ -136,7 +145,7 @@
             return;
         }
         await OnOpen.InvokeAsync(search.Criteria);
-        _message = $"Opened {search.Name}.";
+        if (!_disposed) await _panel.CloseAsync();
     });
 
     private Task Save(bool replace) => Run(async () =>
@@ -192,7 +201,7 @@
         try
         {
             await OnOpen.InvokeAsync(criteria);
-            if (!_disposed) _message = "Repaired and opened saved search.";
+            if (!_disposed) await _panel.CloseAsync();
         }
         catch { if (!_disposed) _error = "The repaired search was saved, but could not be opened. Open search to try again."; }
     });

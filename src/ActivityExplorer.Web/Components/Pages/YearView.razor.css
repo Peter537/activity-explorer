@@ -1,0 +1,72 @@
+.year-nav { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+.year-nav h2 { margin: 0; font-size: 1.55rem; }
+.year-nav a { margin-left: auto; }
+.year-layout { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(350px,1fr); align-items: start; gap: 18px; }
+.year-layout {
+    --ink: #fff5ee;
+    --green: #ffac8f;
+    --green-soft: #392739;
+    --line: #393449;
+    --paper: #262238;
+    --panel: #1c192c;
+    --muted: #c1bcd0;
+    padding: 20px; background: #12101f; color: var(--ink); border-radius: 18px;
+}
+.year-layout :is(.cycling,.running,.walking,.rowing) { --sport: #ff926e; }
+.year-layout .running { --sport: #c7a2ff; }
+.year-layout .walking { --sport: #68ddcb; }
+.year-layout .rowing { --sport: #ffda8e; }
+.year-layout a:focus-visible { outline-color: #ffda8e; }
+.year-layout .panel { margin-bottom: 0; }
+.orbit { text-align: center; background: transparent; padding: 0; border: 0; }
+.day-spoke circle { fill: #fff5ee; }
+.spoke-hit { stroke-width: 2; stroke: transparent; }
+.day-spoke:hover .spoke-hit { stroke: white; }
+.day-spoke:hover circle { r: 2px; }
+.month-link:hover { color: white; }
+@media (min-width: 1041px) {
+    .year-layout { align-items: stretch; }
+    .year-layout .month-detail { max-height: clamp(510px,70dvh,738px); overscroll-behavior: contain; overflow-y: auto; scrollbar-color: #676078 #1c192c; scrollbar-width: thin; }
+}
+@media (max-width: 600px) {
+    .year-layout { padding: 8px; }
+    .year-layout .month-detail { padding: 12px; }
+}
+.wheel { position: relative; max-width: 620px; margin: auto; }
+.wheel svg { display: block; width: 100%; }
+.inner-ring, .outer-ring { stroke: var(--line); fill: none; }
+.guide { stroke: #534b64; stroke-width: 1.5; }
+.spoke { stroke: var(--sport); stroke-width: 1.67; }
+.wheel a { cursor: pointer; }
+.wheel a rect, .wheel a path { fill: transparent; }
+.wheel a text { text-anchor: middle; fill: var(--ink); font-size: 14px; font-weight: 600; }
+.wheel a:is(:hover,[aria-current]) rect { fill: var(--green); }
+.wheel a:is(:hover,[aria-current]) text { fill: #12101f; }
+.wheel a:is(:hover,[aria-current]) path { fill: rgb(255 172 143 / 10%); }
+.annual-stat { position: absolute; inset: 0; margin: auto; width: 40%; display: flex; justify-content: center; flex-direction: column; font-size: clamp(.8rem,1vw,1rem); pointer-events: none; }
+.annual-stat strong { font-size: clamp(1.05rem,2.1vw,2.1rem); letter-spacing: -.04em; }
+.year-key, .year-key span { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.year-key { gap: 14px; margin: 12px 0; font-size: .87rem; }
+.year-key i { background: var(--sport); }
+.orbit p { font-size: .88rem; margin-bottom: 0; }
+.month-picks { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(88px,100%),1fr)); gap: 5px; margin-bottom: 22px; }
+.month-picks a { display: grid; text-align: center; color: var(--ink); padding: 8px 2px; border-radius: 9px; background: var(--paper); font-weight: 600; }
+.month-picks a:hover { background: var(--green-soft); }
+.month-picks a[aria-current] { background: var(--green); color: #12101f; }
+.month-picks a[aria-current] small { color: #12101f; }
+.month-picks small { font-weight: 400; }
+.month-detail h2 { margin-bottom: 4px; }
+.month-link { display: inline-block; font-size: .9rem; margin: 10px 0 16px; }
+.day-links a { display: grid; align-items: center; gap: 10px; grid-template-columns: 19% minmax(0,1fr) auto; border-top: 1px solid var(--line); padding: 12px 0; font-size: .9rem; color: var(--ink); }
+.day-links a:hover { background: var(--green-soft); color: white; }
+.day-sport { display: block; color: var(--muted); font-size: .82rem; }
+@media (max-width: 1040px) { .year-layout { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 480px) {
+    .annual-stat { font-size: .7rem; }
+    .wheel a text { font-size: 17px; }
+    .annual-stat strong { font-size: .94rem; }
+    .year-nav a { margin-left: 0; }
+    .orbit { padding: 8px; }
+    .day-links a { grid-template-columns: 1fr auto; }
+    .day-links a > span:first-of-type { grid-column: 1/-1; grid-row: 2; }
+}

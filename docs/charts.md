@@ -1,6 +1,6 @@
 # Understanding charts
 
-Activity Explorer charts show recorded or calculated values without inventing samples between them. Visible axes and gridlines establish the scale; pointer, keyboard, and tabular inspection provide the exact retained values behind the line.
+Activity Explorer charts show recorded or calculated values without inventing samples between them. Axes and gridlines show the scale. Hover, tap or focus the plot with Tab to read a retained value.
 
 ~~~mermaid
 flowchart LR
@@ -8,8 +8,8 @@ flowchart LR
     Stream --> Series["Gap-aware representative series"]
     Series --> Plot["Labelled axes, gridlines, and line"]
     Plot --> Pointer["Pointer: nearest retained sample"]
-    Series --> Slider["Independent keyboard slider"]
-    Series --> Table["Independent data table"]
+    Plot --> Keyboard["Tab and arrow keys"]
+    Plot --> Touch["Tap to keep a reading visible"]
     Stream --> Missing["Missing metric or recording gap"]
     Missing --> State["Visible break or unavailable chart"]
 ~~~
@@ -18,7 +18,7 @@ Range, coverage, and the ordinary sample average are calculated from the complet
 
 ## Reading the chart frame
 
-The horizontal axis identifies where a value occurs: calendar week or month on the dashboard, activity dates in benchmark progress, elapsed time or distance on detailed streams, and distance on a segment definition. The vertical axis uses the metric and unit shown in the chart heading, such as metres, beats per minute, watts, or minutes per kilometre. Gridlines make changes in height comparable to labelled values rather than only to the chart card.
+The horizontal axis identifies where a value occurs: day, week or month on the dashboard, activity dates in benchmark progress, elapsed time or distance on detailed streams, and distance on a segment definition. The vertical axis uses the metric and unit shown in the chart heading, such as metres, beats per minute, watts, or minutes per kilometre. Gridlines make changes in height comparable to labelled values rather than only to the chart card.
 
 Detailed stream headings summarize the full usable series:
 
@@ -30,13 +30,13 @@ These figures do not change when the display selects representative points for a
 
 ## Dashboard training trends
 
-Dashboard trends cover the selected reporting period and sport, grouped by Monday-start weeks or calendar months. Choose activities, distance, moving time, ascent, or active days. Distance uses kilometres on the axis, moving time uses hours, and exact inspection retains duration formatting. Up to five horizontal labels span the selected buckets. Every bucket remains available to pointer inspection, the keyboard slider, and the data table, including zero totals and partial edge periods. The exact range appears in inspection and table rows.
+Dashboard trends cover the selected reporting period and sport, grouped by Monday-start weeks or calendar months. Ranges of up to 366 days also support daily bars. Choose activities, distance, moving time, ascent, or active days. Distance uses kilometres on the axis, moving time uses hours, and exact inspection retains duration formatting. Up to five horizontal labels span the selected buckets. Click a bar to open that period’s activities. On touch, tap the plot and choose **View activities**. With keyboard focus on the plot, the arrow keys step through periods including zero totals and partial weeks. Home and End go to the first and last periods. Enter opens the selected period. When profiles have different local date ranges, periods that extend outside any profile’s range are inspection-only. Select a single profile to open activities for those dates.
 
 ## Benchmark progress
 
 Choose **Progress over time** in a benchmark’s attempt view. Each point represents one activity’s best qualifying attempt. Horizontal spacing follows actual activity start times, with owner-local date labels. The step line shows the best result so far within the selected period, resetting when the period changes. Each profile has a separate chart and chronological table. No ranked-page limit or lifetime winning snapshot supplies this history.
 
-Pointer or touch inspection shows the activity result and running best. The keyboard slider provides the same values and an activity link; **View chronological attempts** opens the complete table. Qualification and better-result direction stay benchmark-specific, including lower elapsed times and higher power or distance. Rowing average speed is displayed as time per 500 m. Cancelled or failed calculations do not show partial history as complete.
+Pointer or touch inspection shows the activity result and running best. Use the arrow keys to select an attempt, then Enter to open its recording. The **Chart** and **Table** buttons switch between the plot and the complete chronological list. Qualification and better-result direction stay benchmark-specific, including lower elapsed times and higher power or distance. Rowing average speed is displayed as time per 500 m. Cancelled or failed calculations do not show partial history as complete.
 
 ## Activity and effort streams
 
@@ -46,7 +46,7 @@ Activity details and a selected segment effort use the same chart system for ele
 
 Choose **Elapsed time** or **Distance** to change the shared horizontal axis. A selected effort's distance begins at `0 m`; whole-activity distance values are not carried into the effort chart. Moving the pointer across any populated chart places every other populated chart in that group at the same axis position. Each chart reports its own nearest retained representative sample, so values remain truthful when sensors were recorded at different intervals or have gaps.
 
-Open **Inspect exact values** on one chart to step through that chart with a keyboard-operable slider or to open its data table. This inspector is intentionally independent: it does not move the other charts. Pointer comparison is the synchronized path; the slider and table provide a stable per-chart alternative for keyboard and assistive-technology users.
+Tab to a populated chart and use the arrow keys to move through its retained samples. Home and End move to the first and last sample. The other charts follow the same position. Press Escape to dismiss the reading. With touch, tap to keep the value visible.
 
 ## Selecting an activity range
 
@@ -66,13 +66,13 @@ The map highlights only valid selected GPS runs and endpoints. It never connects
 
 ## Segment definition elevation profile
 
-The segment definition profile keeps its more detailed presentation: distance on the horizontal axis, elevation on the vertical axis, labelled gridlines, and a grade-colored area. Pointer or keyboard inspection reports exact distance, elevation, and local grade and marks the corresponding definition point on the map. The legend explains the grade bands, while the data table remains available without relying on color or pointer input.
+The segment definition profile keeps its more detailed presentation: distance on the horizontal axis, elevation on the vertical axis, labelled gridlines, and a grade-colored area. Pointer or keyboard inspection reports exact distance, elevation, and local grade and marks the corresponding definition point on the map. The legend explains the grade bands. Use the arrow keys on the plot to read values without relying on color.
 
 This definition profile describes the saved path. The charts for a selected effort describe the recorded activity-stream slice and follow the synchronized stream behavior above. See [Local segment methodology](segments.md) for grade calculation, rendering limits, and matching details.
 
 ## Two-effort segment comparison
 
-The segment's **Compare two efforts** mode uses one saved-segment distance axis for the time gap and both sensor traces. The baseline is a solid green line and the comparison is a dashed blue line, with explicit labels and a shared value table. Positive time gap means the comparison is slower. Pointer, touch, and keyboard inspection synchronize both efforts and their map positions; the existing single-effort chart inspector remains independent.
+The segment's **Compare two efforts** mode uses one saved-segment distance axis for the time gap and both sensor traces. The baseline is a solid green line and the comparison is a dashed blue line, with explicit labels and a shared value table. Positive time gap means the comparison is slower. Use the pointer, tap a graph or focus the time gap chart and press an arrow key. Both efforts, the readings and map positions update together.
 
 Pauses count in elapsed time, including a vertical gap change at stationary progress. Inspection uses departure values at repeated distances. Missing sensors split their traces without hiding the time comparison, and a recorded zero is distinct from an unavailable reading. Rendered traces use bounded representative points; synchronized inspection uses the complete aligned series, retaining original source provenance. See [Comparing two efforts](segments.md#comparing-two-efforts) for alignment rules, unavailable states, and child-pass pairing.
 
@@ -82,4 +82,4 @@ Pauses count in elapsed time, including a vertical gap change at stationary prog
 
 A missing metric sample or a recording gap splits the plotted line; the chart does not draw a connection across unavailable data. Coverage falls when only part of the stream contains the metric.
 
-Dense streams are reduced to a bounded representative series for rendering and inspection. Bucket extrema preserve important lows and highs, and gaps remain separate. Average, range, and coverage continue to use the complete usable series, while pointer, slider, and table values identify retained representative samples.
+Dense streams are reduced to a bounded representative series for rendering and inspection. Bucket extrema preserve important lows and highs, and gaps remain separate. Average, range, and coverage continue to use the complete usable series, while the readings on the plot identify retained representative samples.

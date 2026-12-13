@@ -1,0 +1,230 @@
+@page "/year"
+@inherits ActivitySearchViewBase
+@implements IDisposable
+@inject IActivityQueryService Activities
+@inject ProfileState Profiles
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject ILogger<YearView> Logger
+
+<PageTitle>Year view - Activity Explorer</PageTitle>
+<PageHeader Title="Year view">
+    <Actions>
+        <label><span class="visually-hidden">Sport</span>
+            <select value="@(_sport?.ToString() ?? "")" @onchange="SportChanged">
+                <option value="">All sports</option>
+                @foreach (var sport in Format.Sports) { <option value="@sport">@sport</option> }
+            </select>
+        </label>
+        <label><span class="visually-hidden">Year metric</span>
+            <select value="@_metric" @onchange="MetricChanged"><option value="distance">Distance</option><option value="moving">Moving time</option></select>
+        </label>
+    </Actions>
+</PageHeader>
+@if (_error is not null)
+{
+    <div class="notice error" role="alert">@_error <a href="/year">Reset year view</a> <button class="text-button" @onclick="LoadAsync">Retry</button></div>
+}
+else if (_year is null) { <p role="status">Loading year…</p> }
+else
+{
+    <ActivitySearchSummary Criteria="_criteria" OnClear="Clear" />
+    <div class="year-nav">
+        <button class="button" aria-label="Previous year" disabled="@(_month.Year <= 2)" @onclick="() => ChangeYear(-1)"><PaceIcon Name="left" /></button>
+        <h2>@_month.Year</h2>
+        <button class="button" aria-label="Next year" disabled="@(_month.Year >= 9998)" @onclick="() => ChangeYear(1)"><PaceIcon Name="right" /></button>
+        <a class="button" href="@CalendarUrl"><PaceIcon Name="calendar" /> Monthly calendar</a>
+    </div>
+    <div class="year-layout">
+        <section class="panel orbit" aria-label="Annual training">
+            <div class="wheel">
+                <svg viewBox="-250 -250 500 500" role="img" aria-label="@($"Daily {ProgressDisplay.Label(_metric)} in {_month.Year}. Use the month links for exact values.")">
+                    <circle r="112" class="inner-ring" />
+                    <circle r="163" class="outer-ring" />
+                    <circle r="210" class="outer-ring" />
+                    @foreach (var day in _year.Days)
+                    {
+                        var angle = Angle(day.Date);
+                        <line x1="0" x2="0" y1="-116" y2="-124" transform="rotate(@angle)" class="guide" />
+                    }
+                    @foreach (var month in Months)
+                    {
+                        var date = month;
+                        var angle = Angle(date.AddDays(14));
+                        <a href="@MonthUrl(date)" aria-label="@date.ToString("MMMM yyyy")" aria-current="@(date == _month ? "date" : null)" tabindex="-1">
+                            <g transform="rotate(@angle) translate(0 -231) rotate(-@angle)">
+                                <rect x="-18" y="-13" width="36" height="26" rx="8" />
+                                <text x="0" y="4">@date.ToString("MMM")</text>
+                            </g>
+                            <path d="@MonthSector(date)" transform="rotate(@Angle(date))" />
+                        </a>
+                    }
+                    @foreach (var day in _year.Days.Where(d => d.Totals.ActivityCount > 0))
+                    {
+                        var r = 116d;
+                        <a href="@DayUrl(day.Date)" class="day-spoke" tabindex="-1" transform="rotate(@Angle(day.Date))">
+                            <title>@($"{day.Date:d MMM yyyy} · {Amount(day.Totals)} · {day.Totals.ActivityCount} activities")</title>
+                            <circle cx="0" cy="-113" r="0.88" />
+                            @foreach (var sport in day.Sports)
+                            {
+                                var length = 94 * Value(sport) / _maximum;
+                                if (length <= 0) continue;
+                                <line x1="0" x2="0" y1="@Number(-r)" y2="@Number(-r-length)" class="spoke @sport.Sport.ToString().ToLowerInvariant()" />
+                                r += length;
+                            }
+                            <line x1="0" x2="0" y1="-112" y2="@Number(-Math.Max(128, r))" class="spoke-hit" />
+                        </a>
+                    }
+                </svg>
+                <div class="annual-stat">
+                    <small>@_month.Year · @(_sport?.ToString() ?? "All sports")</small>
+                    <strong>@Amount(_year.Totals)</strong>
+                    <span>@_year.Totals.ActiveDays @(_year.Totals.ActiveDays == 1 ? "active day" : "active days")</span>
+                    <span>@_year.Totals.ActivityCount @(_year.Totals.ActivityCount == 1 ? "activity" : "activities")</span>
+                </div>
+            </div>
+            <div class="year-key">
+                @foreach (var sport in Format.Sports.Where(s => !_sport.HasValue || s == _sport))
+                {
+                    <span><i class="sport-dot @sport.ToString().ToLowerInvariant()"></i>@sport</span>
+                }
+            </div>
+            @if ((_metric == "moving" ? _year.PeakDailyMovingTime : _year.PeakDailyDistance) > 0)
+            {
+                <p class="muted">Each dot marks an active day. The outer ring shows @ScaleLabel across all sports. Select a spoke to open that day.</p>
+            }
+            @if (_year.Totals.ActivityCount == 0) { <p role="status">No matching activities this year.</p> }
+        </section>
+        <section class="panel month-detail" aria-label="Selected month">
+            <nav class="month-picks" aria-label="Choose a month">
+                @foreach (var month in Months)
+                {
+                    <a href="@MonthUrl(month)" aria-current="@(month == _month ? "date" : null)">@month.ToString("MMM")<small>@Amount(MonthTotals(month))</small></a>
+                }
+            </nav>
+            <div aria-live="polite">
+                <h2>@_month.ToString("MMMM yyyy")</h2>
+                <strong>@Amount(MonthTotals(_month))</strong>
+                <span> · @MonthTotals(_month).ActivityCount @(MonthTotals(_month).ActivityCount == 1 ? "activity" : "activities") · @MonthTotals(_month).ActiveDays @(MonthTotals(_month).ActiveDays == 1 ? "active day" : "active days")</span>
+            </div>
+            <a class="month-link" href="@CalendarUrl">Open month in Calendar <PaceIcon Name="next" /></a>
+            @if (MonthTotals(_month).ActivityCount == 0) { <p class="muted">No matching activities this month.</p> }
+            <div class="day-links">
+                @foreach (var day in _year.Days.Where(d => d.Date.Month == _month.Month && d.Totals.ActivityCount > 0))
+                {
+                    <a href="@DayUrl(day.Date)">
+                        <strong>@day.Date.ToString("ddd d")</strong>
+                        <span>@foreach (var sport in day.Sports) { <span class="day-sport"><PaceIcon Name="@sport.Sport.ToString()" Size="16" /> @sport.Sport ×@sport.Count</span> }</span>
+                        <span>@Amount(day.Totals)</span>
+                    </a>
+                }
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "month")] public string? QueryMonth { get; set; }
+    [SupplyParameterFromQuery(Name = "sport")] public string? QuerySport { get; set; }
+    [SupplyParameterFromQuery(Name = "metric")] public string? QueryMetric { get; set; }
+    private TrainingCalendarSummary? _year;
+    private DateOnly _month;
+    private SportKind? _sport;
+    private ActivityCriteria _criteria = new();
+    private string _metric = "distance";
+    private string? _error, _loadedKey;
+    private double _maximum;
+    private CancellationTokenSource? _request;
+    private bool _disposed;
+    private IEnumerable<DateOnly> Months => Enumerable.Range(1, 12).Select(month => new DateOnly(_month.Year, month, 1));
+    private readonly Dictionary<int, ReportingTotals> _months = [];
+
+    protected override void OnInitialized() => Profiles.Changed += ProfileChanged;
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _request?.Cancel();
+        using var request = new CancellationTokenSource();
+        _request = request;
+        _error = null;
+        try
+        {
+            _sport = RecordDisplay.Parse<SportKind>(QuerySport);
+            _criteria = ReadSharedCriteria(_sport, Profiles.SelectedOwnerId);
+            _metric = QueryMetric == "moving" ? "moving" : "distance";
+            var now = Clock.GetUtcNow();
+            var zone = ReportingTimeZone.Resolve(Profiles.Profiles.FirstOrDefault(p => p.Id == Profiles.SelectedOwnerId)?.TimeZoneId);
+            var today = TimeZoneInfo.ConvertTime(now, zone);
+            if (string.IsNullOrEmpty(QueryMonth)) _month = new(today.Year, today.Month, 1);
+            else if (!DateOnly.TryParseExact(QueryMonth + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _month)
+                || _month.Year is < 2 or > 9998) throw new ArgumentException("Choose a valid month between 0002 and 9998.");
+
+            var key = $"{Profiles.SelectedOwnerId}/{_month.Year}/" + ActivitySearchQuery.Build("/year", _criteria, Profiles.SelectedOwnerId);
+            if (_year is null || key != _loadedKey)
+            {
+                _year = null;
+                var result = await Activities.GetTrainingCalendarAsync(new(Profiles.SelectedOwnerId, _sport, _month, now,
+                    Criteria: _criteria, FullYear: true), request.Token);
+                if (request.IsCancellationRequested || _disposed) return;
+                _year = result;
+                _loadedKey = key;
+                _months.Clear();
+                foreach (var group in result.Days.GroupBy(day => day.Date.Month))
+                    _months[group.Key] = new(group.Sum(d => d.Totals.ActivityCount), group.Sum(d => d.Totals.DistanceMeters),
+                        group.Sum(d => d.Totals.MovingSeconds), group.Sum(d => d.Totals.ElevationMeters), group.Sum(d => d.Totals.ActiveDays));
+            }
+            _maximum = Math.Max(1, _metric == "moving" ? _year.PeakDailyMovingTime : _year.PeakDailyDistance);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception exception)
+        {
+            if (_disposed || request.IsCancellationRequested) return;
+            Logger.LogWarning(exception, "Could not load training year");
+            _error = exception is ArgumentException or InvalidOperationException ? exception.Message : "Could not load this year.";
+        }
+        finally { if (_request == request) _request = null; }
+    }
+
+    private void ProfileChanged() => _ = InvokeAsync(async () =>
+    {
+        if (_disposed) return;
+        _loadedKey = null;
+        var task = LoadAsync();
+        StateHasChanged();
+        await task;
+        if (!_disposed) StateHasChanged();
+    });
+
+    private ReportingTotals MonthTotals(DateOnly month) => _months[month.Month];
+    private string Amount(ReportingTotals totals) => ProgressDisplay.FormatValue(_metric, ProgressDisplay.Value(totals, _metric));
+    private string ScaleLabel => ProgressDisplay.FormatValue(_metric, _maximum);
+    private double Value(SportTotal sport) => _metric == "moving" ? sport.MovingSeconds : sport.DistanceMeters;
+    private static string Number(double n) => n.ToString("0.###", CultureInfo.InvariantCulture);
+    private string Angle(DateOnly date) => Number(360d * (date.DayOfYear - 1) / _year!.Days.Count);
+    private string MonthSector(DateOnly date)
+    {
+        double arc = 2 * Math.PI * DateTime.DaysInMonth(date.Year, date.Month) / _year!.Days.Count;
+        return $"M0 -111 L0 -214 A214 214 0 0 1 {Number(214 * Math.Sin(arc))} {Number(-214 * Math.Cos(arc))} L{Number(111 * Math.Sin(arc))} {Number(-111 * Math.Cos(arc))} A111 111 0 0 0 0 -111Z";
+    }
+
+    private string MonthUrl(DateOnly month) => ActivitySearchQuery.Build("/year", _criteria, Profiles.SelectedOwnerId,
+        new Dictionary<string, string?> { ["month"] = month.ToString("yyyy-MM", CultureInfo.InvariantCulture), ["metric"] = _metric });
+    private string CalendarUrl => ActivitySearchQuery.Build("/calendar", _criteria, Profiles.SelectedOwnerId,
+        new Dictionary<string, string?> { ["month"] = _month.ToString("yyyy-MM", CultureInfo.InvariantCulture) });
+    private string DayUrl(DateOnly day) => ActivitySearchQuery.Build("/activities", _criteria, Profiles.SelectedOwnerId,
+        new Dictionary<string, string?> { ["from"] = ReportingDateInput.DateText(day), ["to"] = ReportingDateInput.DateText(day) });
+    private void ChangeYear(int delta) => Navigation.NavigateTo(MonthUrl(_month.AddYears(delta)));
+    private void SportChanged(ChangeEventArgs args)
+    {
+        _criteria = _criteria with { Sport = RecordDisplay.Parse<SportKind>(args.Value?.ToString()) };
+        Navigation.NavigateTo(MonthUrl(_month));
+    }
+    private void MetricChanged(ChangeEventArgs args)
+    {
+        _metric = args.Value?.ToString() == "moving" ? "moving" : "distance";
+        Navigation.NavigateTo(MonthUrl(_month));
+    }
+    private Task Clear() { _criteria = new(Sport: _sport); Navigation.NavigateTo(MonthUrl(_month)); return Task.CompletedTask; }
+    public void Dispose() { _disposed = true; _request?.Cancel(); Profiles.Changed -= ProfileChanged; }
+}

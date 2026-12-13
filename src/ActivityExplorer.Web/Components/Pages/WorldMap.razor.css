@@ -46,3 +46,27 @@
 .map-layer-controls label { display: flex; flex-direction: row; gap: 8px; align-items: center; min-height: 44px; }
 .map-layer-controls input { width: 18px; height: 18px; flex: 0 0 18px; margin: 0; padding: 0; accent-color: var(--green); }
 .exploration-cell-filter { display: grid; gap: 6px; max-width: 22rem; margin-bottom: 18px; }
+.atlas-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+.atlas-heading ::deep .page-heading, .atlas-heading ::deep h1 { margin: 0; }
+.atlas-heading .map-views { border-radius: 12px; background: white; padding: 4px; gap: 2px; margin: 0; border: 1px solid var(--line); }
+.map-views .button { border: 0; min-height: 36px; padding: 7px 12px; }
+.atlas-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px 16px; border-radius: var(--radius); border: 1px solid var(--line); margin-bottom: 14px; background: white; }
+.atlas-tools .map-filters { border: 0; flex: 1 1 500px; min-width: 0; padding: 0; margin: 0; gap: 10px; }
+.atlas-tools .map-filters > label { flex: 1 1 120px; }
+.atlas-tools .map-filters ::deep .reporting-date-filter { flex: 1 1 175px; }
+.atlas-tools .map-filters ::deep .reporting-date-filter:has(input) { flex-basis: 100%; }
+.atlas-tools .map-filters > button { align-self: flex-start; margin-top: 21px; }
+.atlas-tools .map-layer-controls { align-self: flex-start; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; font-size: .88rem; }
+.atlas-tools .map-layer-controls legend { padding: 0; color: var(--muted); font-size: .8rem; }
+.atlas-tools .map-layer-controls label { gap: 7px; min-height: 38px; padding: 6px 9px; border-radius: 9px; background: var(--paper); }
+.atlas-tools .map-layer-controls label:has(:checked) { background: var(--green-soft); }
+.atlas-tools .map-layer-controls input { height: 16px; width: 16px; flex-basis: 16px; }
+.atlas-canvas { margin-bottom: 10px; }
+.atlas-canvas ::deep .world-map { height: clamp(440px,65dvh,810px); }
+@media (max-width: 630px) {
+    .atlas-heading .map-views { width: 100%; }
+    .map-views .button { flex: 1; padding-inline: 5px; font-size: .81rem; }
+    .map-views .button ::deep svg { display: none; }
+    .atlas-tools .map-filters > button { margin-top: 0; }
+    .atlas-tools { padding: 12px; }
+}

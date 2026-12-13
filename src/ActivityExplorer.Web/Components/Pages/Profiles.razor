@@ -1,26 +1,19 @@
 @page "/profiles"
+@inject NavigationManager Navigation
 @inject IProfileService ProfilesService
 @inject ProfileState ProfileState
 
 <PageTitle>Profiles - Activity Explorer</PageTitle>
-<PageHeader Title="Profiles" Summary="Keep each person's activities, source files, routes, segments, and records separate." />
+<PageHeader Title="Profiles" Summary="Manage each person’s library and reporting timezone.">
+    <Actions><a class="button primary" href="@(Navigation.Uri.Split('#')[0] + "#create-profile")"><PaceIcon Name="plus" /> New profile</a></Actions>
+</PageHeader>
 <StatusMessage Message="@_message" />
-<section class="dashboard-grid">
-    <article class="panel form-panel">
-        <h2>Create profile</h2>
-        <label><span>Display name</span><input @bind="_newName" @bind:event="oninput" maxlength="120" placeholder="e.g. Peter" /></label>
-        <button class="button primary" disabled="@_busy" @onclick="Create">@(_busy ? "Creating profile..." : "Create profile")</button>
-    </article>
-    <article class="panel">
-        <h2>Why profiles?</h2>
-        <p class="muted">There is no login system. Profiles keep data from different people separated while allowing an "All profiles" combined view.</p>
-    </article>
-</section>
 <section class="card-grid profile-grid">
 @foreach (var profile in ProfileState.Profiles)
 {
     <article class="entity-card">
-        <span class="eyebrow">Profile</span><h2>@profile.DisplayName</h2>
+        <div class="pace-tile"><PaceIcon Name="profiles" Size="23" /></div>
+        <span class="eyebrow">@(ProfileState.SelectedOwnerId == profile.Id ? "Viewing this profile" : "Profile")</span><h2>@profile.DisplayName</h2>
         <div class="entity-metrics"><span><strong>@profile.ActivityCount</strong><small>activities</small></span><span><strong>@($"{profile.DistanceMeters / 1000:N1} km")</strong><small>distance</small></span></div>
         <div class="profile-timezone">
             <label for="@($"timezone-{profile.Id}")">Reporting timezone</label>
@@ -39,6 +32,19 @@
     </article>
 }
 </section>
+
+<section class="dashboard-grid" id="create-profile">
+    <article class="panel form-panel">
+        <h2>Create profile</h2>
+        <label><span>Display name</span><input @bind="_newName" @bind:event="oninput" maxlength="120" placeholder="e.g. Peter" /></label>
+        <button class="button primary" disabled="@_busy" @onclick="Create">@(_busy ? "Creating profile..." : "Create profile")</button>
+    </article>
+    <article class="panel">
+        <h2>Why profiles?</h2>
+        <p class="muted">There is no login system. Profiles keep data from different people separated while allowing an "All profiles" combined view.</p>
+    </article>
+</section>
+
 @code {
     private string _newName = "", _confirmation = "";
     private string? _message;
