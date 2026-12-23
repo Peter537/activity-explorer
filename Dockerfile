@@ -1,4 +1,5 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e AS build
+ENV DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=0
 WORKDIR /source
 
 COPY . .
@@ -11,7 +12,7 @@ RUN dotnet publish src/ActivityExplorer.Web/ActivityExplorer.Web.csproj \
     -p:UseAppHost=false \
     -p:Version=0.1.0
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15@sha256:aac50ceef10391e78a899e3d2ccd00bbafa2dcb56ccf4586cbccf00edb84fc21 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:48d998547a4ababd526e52f9d11420393ca8671648025978813ec7f46feae8b4 AS final
 LABEL org.opencontainers.image.title="Activity Explorer" \
       org.opencontainers.image.description="Local, file-first activity analytics" \
       org.opencontainers.image.version="0.1.0" \

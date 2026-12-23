@@ -2,13 +2,16 @@
 
 ## The SDK version is not available
 
-`global.json` prefers .NET SDK 10.0.404. Its `feature` roll-forward policy allows a newer .NET 10 SDK if 10.0.404 is unavailable. Use the pinned SDK when locked restore reports a mismatch in SDK-provided packages such as `Microsoft.AspNetCore.App.Internal.Assets`.
+`global.json` requires .NET SDK 10.0.405 exactly. SDK roll-forward is disabled because even a patch update can change the ASP.NET Core packages used by locked restore. From the repository root, check which SDKs are installed and which one the CLI selects.
 
 ~~~powershell
-dotnet --info
+dotnet --list-sdks
+dotnet --version
 ~~~
 
-Install .NET SDK 10.0.404 from Microsoft and rerun restore.
+If 10.0.405 is missing, [install that SDK from Microsoft](https://dotnet.microsoft.com/download/dotnet/10.0) alongside your other SDKs. Once `dotnet --version` prints `10.0.405`, run `dotnet restore ActivityExplorer.slnx --locked-mode`.
+
+If you see `NU1004` for `Microsoft.AspNetCore.App.Internal.Assets`, check that `global.json` and `src/ActivityExplorer.Web/packages.lock.json` come from the same revision. For an intentional SDK upgrade, follow the [dependency update instructions](dependencies.md#immutable-delivery-pins).
 
 ## NuGet restore fails
 

@@ -42,7 +42,7 @@ Local desktop and IDE clients can query the existing database through the separa
 
 Prerequisites:
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) version 10.0.404, with ASP.NET Core runtime 10.0.15 or newer for running the app.
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) **10.0.405** for building from source. The SDK includes ASP.NET Core runtime 10.0.16. [Troubleshooting](docs/troubleshooting.md#the-sdk-version-is-not-available) explains how to check the exact SDK version required by `global.json`.
 - An official account export or one or more FIT/GPX/TCX files.
 
 Run:

@@ -1,13 +1,13 @@
 # Dependency and license inventory
 
-This inventory applies to Activity Explorer 0.1.0. NuGet versions are centrally pinned in `Directory.Packages.props`, every project commits `packages.lock.json`, and restore runs in locked mode. The local SDK baseline and container images are managed independently.
+This inventory applies to Activity Explorer 0.1.0. NuGet versions are centrally pinned in `Directory.Packages.props`, every project commits `packages.lock.json`, and restore runs in locked mode. Local and Docker builds use the same exact SDK version because the SDK supplies some package versions, including `Microsoft.AspNetCore.App.Internal.Assets`.
 
 Activity Explorer source is MIT licensed. Dependencies and data providers retain their own terms.
 
 | Dependency | Pinned version | Purpose | License / terms |
 | --- | ---: | --- | --- |
-| .NET SDK (local and Docker build) | 10.0.404 | Build toolchain | MIT |
-| ASP.NET Core runtime/container | 10.0.15 | Blazor web runtime | MIT |
+| .NET SDK (local and Docker build) | 10.0.405 | Build toolchain | MIT |
+| ASP.NET Core runtime/container | 10.0.16 | Blazor web runtime | MIT |
 | Microsoft.AspNetCore.Mvc.Testing | 10.0.11 | Web integration testing | MIT |
 | Entity Framework Core SQLite | 10.0.11 | ORM and schema creation | MIT |
 | Microsoft.Extensions.Hosting.Abstractions | 10.0.11 | Hosted-service contracts | MIT |
@@ -30,8 +30,14 @@ Activity Explorer source is MIT licensed. Dependencies and data providers retain
 
 The Docker build uses these multi-architecture image digests:
 
-- `mcr.microsoft.com/dotnet/sdk:10.0.404@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d`
-- `mcr.microsoft.com/dotnet/aspnet:10.0.15@sha256:aac50ceef10391e78a899e3d2ccd00bbafa2dcb56ccf4586cbccf00edb84fc21`
+- `mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e`
+- `mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:48d998547a4ababd526e52f9d11420393ca8671648025978813ec7f46feae8b4`
+
+When upgrading the SDK, update `global.json` and both Docker image tags and digests together. Keep SDK roll-forward disabled. Regenerate the Web lock file with the new SDK, review the dependency changes, then run the locked solution restore under [Verification](#verification).
+
+~~~powershell
+dotnet restore src/ActivityExplorer.Web/ActivityExplorer.Web.csproj --force-evaluate -p:RestoreLockedMode=false
+~~~
 
 ## MapLibre provenance
 
