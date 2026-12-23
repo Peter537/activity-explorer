@@ -1,0 +1,90 @@
+@{
+    var archive = View.Archive;
+    var plan = View.Plan;
+    var all = plan.All;
+    var title = View.Presentation.Theme.Title.Split('|');
+    var max = plan.Months.Max(m => m.Metres);
+    var empty = archive.Activities.Count(a => !a.HasMeasurements);
+}
+<section class="frame finale reveal" id="summary" hidden>
+    <div class="panorama edEnd">
+        <span class="coverArt"></span>
+        <div>
+            <div class="kicker"><PaceIcon Name="flag" /> @(archive.Year == archive.Today.Year ? $"{archive.Year} so far" : $"Your {archive.Year}")</div>
+            <h2 tabindex="-1">@title[0] <br />@title[1]</h2>
+            <p id="highlight"></p>
+            <p class="edDates">@Date(archive.Activities[0]) – @Date(archive.Activities[^1]) · @Count(plan.Sports.Count(s => s.Count > 0), "sport")</p>
+            <div class="endBtns">
+                <button type="button" class="begin" data-do="poster"><PaceIcon Name="mountain" /> Get your poster</button>
+                @if (plan.Stops.Any(s => s.Kind == "farewell"))
+                {
+                    <button class="mxOnward" data-do="onward">Continue into @(archive.Year + 1) <PaceIcon Name="next" Size="16" /></button>
+                }
+            </div>
+        </div>
+    </div>
+    <div id="endPath"></div>
+    <div class="metrics">
+        @foreach (var (icon, label, value) in Metrics(all))
+        {
+            <div><span><PaceIcon Name="@icon" Size="16" /> @label</span><b>@value</b></div>
+        }
+    </div>
+    <div class="details">
+        <div>
+            <h3>Distance by month</h3>
+            <small class="scale">Highest · @Distance(max)</small>
+            <div class="months">
+                @for (var index = 0; index < plan.Months.Length; index++)
+                {
+                    var month = plan.Months[index];
+                    var name = English.DateTimeFormat.MonthNames[index];
+                    var label = $"{name}, {Distance(month.Metres)}, {Count(month.Count, "activity")}";
+                    var share = max > 0 ? month.Metres / max : 0;
+                    <button data-month="@index" disabled="@(month.Count == 0)" aria-label="@label" title="@label">
+                        <span data-style="@FormattableString.Invariant($"--share:{share}")"></span><small>@name[..3]</small>
+                    </button>
+                }
+            </div>
+        </div>
+        <div>
+            <h3>Activities by sport</h3>
+            <RecapSports Plan="plan" />
+        </div>
+    </div>
+    <div class="allList">
+        <span>@Count(plan.Doubles, "day") with multiple activities@(plan.Multi > 0 ? $" · {plan.Multi} with multiple sports" : "")</span>
+        <button type="button" class="evidence" data-do="all">Browse all @Count(all.Count, "activity") <PaceIcon Name="right" Size="16" /></button>
+    </div>
+    @if (empty > 0)
+    {
+        <p class="scale">This summary includes @Count(empty, "activity") with no recorded distance, moving time or ascent.</p>
+    }
+    @if (all.Count > 1)
+    {
+        <div id="endClock"></div>
+    }
+    @if (plan.Stops.Length > 0)
+    {
+        <footer>
+            <button data-do="back" class="back"><PaceIcon Name="left" />Back</button>
+            <button data-do="choices" class="back">Story selection</button>
+            <button data-do="replay" class="primary"><PaceIcon Name="refresh" />Replay Trail</button>
+        </footer>
+    }
+    else
+    {
+        <p>No recorded distance, moving time or ascent to highlight this year.</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public RecapView View { get; set; } = default!;
+
+    private static (string Icon, string Label, string Value)[] Metrics(RecapTotals all) =>
+    [
+        ("heart", "Activities", Number(all.Count)), ("route", "Distance", Distance(all.Metres)),
+        ("clock", "Moving time", Duration(all.Seconds)), ("mountain", "Ascent", Metres(all.Up)),
+        ("calendar", "Active days", Number(all.Days))
+    ];
+}

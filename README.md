@@ -48,6 +48,7 @@ Prerequisites:
 Run:
 
 ~~~powershell
+$env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = '0'
 dotnet restore ActivityExplorer.slnx --locked-mode
 dotnet run --project src/ActivityExplorer.Web
 ~~~
@@ -170,6 +171,26 @@ In **Activities**, choose **Preview** beside an activity to inspect it without l
 
 **Year view** plots each active day by distance or moving time, grouped by the profile’s local dates. Filtering by sport keeps the same outer scale for that year and metric. Choose a month for its daily totals, then open a day from the chart or the list to see the activities behind it. **Monthly calendar** opens the selected month.
 
+**Yearly recap** opens the selected profile’s Trail at `/recap`. Choose an illustrated cover or use the year picker. The current year opens on 15 December in the profile’s timezone. Trail chooses up to nine stops, from a debut or a return after a break to a rolling seven-day high, a climbing panorama or a comparison with an earlier year. Daylight explores local start times and seasonal shifts. Select a peak, day, marker or hour to see the activities behind it.
+
+The cover and chapters reflect the patterns Trail found. A returning story can use another chart, such as a calendar, a ridge or a cumulative line for the busiest week. The illustrated path tracks story progress. Select a filled marker to revisit a stop, or switch years and return to resume an unchanged Trail in the same tab. **Show Daylight clock** opens the detailed start times from any Daylight story.
+
+The finish includes all activities, even recordings without measurements. Select a month or sport for its activities, or sort sports by count or distance to compare shares. **Story selection** shows the stories considered and lets you revisit individual stops. **Get your poster** prepares a PNG locally in your browser. You can omit totals and the highlight. Both versions keep the year, title and illustration and exclude your name and GPS traces.
+
+Highlights use activities with recorded distance, moving time or ascent. Empty recordings stay in the summary. Trail can pick consecutive weekend routines, show two separate distance ranges within a month, or compare the share of morning starts over three months with the rest of the year. Select a date, range or hour to see the activities behind it.
+
+Cycling Trails can compare two nearly identical rides, recurring start times, a favourite distance, changing ascent per kilometre and indoor or outdoor stretches. A concentrated Daylight pattern opens a weekday grid with a switch back to the clock. Outdoor GPS stories draw a long ride or compare two similar recordings. The local recap cache stores references to the selected rides. Trail draws their outlines from the original tracks when you open that year. The displayed route shapes can still be recognizable.
+
+In close calls, Trail favours a fresh subject or layout. It counts a topic once per earlier Trail, even when the chart changed. At the finish, **Story selection** explains the shortlist, shows scores for competing stories and lets you explore more cycling stories when available.
+
+The chapters can follow two nearly identical rides to a GPS map, track a move indoors, or count down the three biggest climbs. Select a rank or **Show all peaks** to open the full panorama. When a long ride interrupts a repeated distance, Trail can follow the exception back to the routine. The record road links the longest rides from years that set a new cycling distance record. Those earlier rides stay out of the selected year’s totals.
+
+Look for a cycling computer comparing the winners for distance and moving time, a training journal, or two calendars that compare the busiest month with the one that covered the most distance. When running joins an established cycling routine, the two sports can appear side by side from the first measured run.
+
+Multisport Trails can layer sports on a streak calendar, follow changes in running distance, compare activity counts with moving time, and find the shortest stretch of starts covering all four sports in under 24 hours. Look for rowing milestones, walks followed by rowing on the same day and running milestones hidden inside a busy day. Select **Look closer** for the second part of a story. At the finish, **Story selection** also offers qualifying alternatives.
+
+After an adjacent year opens, a running sequence or two similar New Year walks can link the Trails. Each summary still counts only its own year. Opening the archive checks activities, route revisions, the preceding selection, earlier records and matching cross-year evidence against a fingerprint in the local SQLite library. Saved stories, chart totals and covers are reused when the inputs match. Imports through 31 December, historical backfills, replacements, edits and timezone changes are included on reopening. During playback, choose **Refresh recap** when new data becomes available.
+
 **Calendar** shows a separately selected month, grouped by sport, with day and week totals. Opening a saved activity search keeps its criteria and selects the month containing its resolved start date, or the current owner-local month when no start is available. The displayed month supplies the calendar's date range. Weeks start Monday, and partial week totals include only days in that month. Day links retain all criteria, and the dashboard link retains the displayed month. The responsive view becomes a compact list when space is limited; an explicit Calendar or List choice stays in the URL. Month navigation, filters, dashboard trend controls, and benchmark view/period survive refresh and browser Back/Forward. The selected profile remains session-wide.
 
 Activity searches also apply to **Lines** on World Map. Frequency and Exploration keep their full-history discovery rules and use their own profile, sport, and date controls. Dashboard lifetime records and current personal goals remain independent of activity search criteria.
@@ -208,6 +229,7 @@ The design keeps EF entities out of Razor components and exposes testable servic
 ~~~powershell
 dotnet restore ActivityExplorer.slnx --locked-mode
 dotnet format ActivityExplorer.slnx --verify-no-changes --no-restore
+node --test tests/recap-editions.test.mjs
 dotnet build ActivityExplorer.slnx --configuration Release --no-restore -m:1 -p:BuildInParallel=false
 dotnet test tests/ActivityExplorer.Tests/ActivityExplorer.Tests.csproj --configuration Release --no-build --no-restore
 ~~~

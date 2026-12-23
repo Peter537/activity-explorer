@@ -11,8 +11,10 @@ Regression cases also hold an admitted read call while write preparation and con
 ## Release verification
 
 ~~~powershell
+$env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = '0'
 dotnet restore ActivityExplorer.slnx --locked-mode
 dotnet format ActivityExplorer.slnx --verify-no-changes --no-restore
+node --test tests/recap-editions.test.mjs
 dotnet build ActivityExplorer.slnx --configuration Release --no-restore -m:1 -p:BuildInParallel=false
 ./scripts/verify-coverage.ps1
 ./scripts/verify-package-health.ps1
@@ -34,6 +36,8 @@ pwsh tests/ActivityExplorer.Tests/bin/Release/net10.0/playwright.ps1 install chr
 $env:ACTIVITY_EXPLORER_BROWSER_TESTS = "1"
 dotnet test tests/ActivityExplorer.Tests/ActivityExplorer.Tests.csproj --configuration Release --no-build --no-restore --filter-class ActivityExplorer.Tests.BrowserRegressionTests
 ~~~
+
+The Trail drawing tests use Node 24 with no extra packages. The .NET recap tests cover profile dates, invalidation, route changes, story selection and presentation. The browser test `Recap_plays_resumes_and_refreshes_the_selected_profile` plays a synthetic year, switches years and profiles, checks both sport rankings, pages through evidence, creates posters and waits for a new activity to trigger a refresh.
 
 The browser harness launches a real loopback Kestrel process with an isolated data root. Use the same `PLAYWRIGHT_BROWSERS_PATH` for installation and tests; the pinned Playwright 1.61.0 package selects Chromium 149.0.7827.55, revision 1228. The repository's `artifacts/` directory is ignored. Responsive coverage checks primary pages and representative detail routes at 320, 360, 375, 768, 1121, 1280, and 1920 CSS pixels for page-level horizontal overflow.
 

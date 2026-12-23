@@ -1,0 +1,307 @@
+@page "/recap"
+@using ActivityExplorer.Web.Components.Recap
+<HeadContent>
+    @foreach (var file in Styles)
+    {
+        <link rel="stylesheet" href="@($"js/recap/{file}.css")" />
+    }
+</HeadContent>
+@implements IAsyncDisposable
+@inject ProfileState Profiles
+@inject IRecapService Recaps
+@inject TimeProvider Clock
+@inject IJSRuntime JS
+@inject ILogger<YearlyRecap> Logger
+
+<PageTitle>Yearly recap - Activity Explorer</PageTitle>
+<header class="recap-heading">
+    <div>
+        <h1>Yearly recap</h1>
+        @if (_archive is { CurrentYearOpen: true } live && live.Year == live.Today.Year)
+        {
+            <span class="live">In progress</span>
+        }
+    </div>
+    @if (_archive is { Years.Length: > 0 } archive)
+    {
+        <label class="picker">
+            <PaceIcon Name="calendar" />
+            <select @ref="_yearPicker" aria-label="Choose year" value="@archive.Year" @onchange="ChangeYearAsync" disabled="@_loading">
+                @if (!archive.CurrentYearOpen)
+                {
+                    <option disabled>@archive.Today.Year · Opens 15 December</option>
+                }
+                @foreach (var year in archive.Years)
+                {
+                    <option value="@year">@year</option>
+                }
+            </select>
+        </label>
+    }
+</header>
+@if (_error is not null)
+{
+    <div class="notice error" role="alert">@_error <a href="/profiles">Manage profiles</a></div>
+    <button class="button" @onclick="() => LoadAsync()">Try again</button>
+}
+else if (_loading)
+{
+    <p class="loading" role="status">Finding your year’s highlights…</p>
+}
+else if (_archive is null)
+{
+    @if (Profiles.Profiles.Count == 0)
+    {
+        <section class="empty-state"><h2>Start your first Trail</h2><p>Create a profile and import your activities.</p><a class="button primary" href="/profiles">Create a profile</a></section>
+    }
+    else
+    {
+        <p class="muted">Each profile has its own Trail. Choose one to explore its years.</p>
+        <section class="badge-profile-grid" aria-label="Choose a profile">
+            @foreach (var profile in Profiles.Profiles)
+            {
+                <article class="panel">
+                    <h2>@profile.DisplayName</h2>
+                    <button class="button" @onclick="() => Profiles.Select(profile.Id)">Open recap <PaceIcon Name="right" /></button>
+                </article>
+            }
+        </section>
+    }
+}
+else
+{
+    @if (_updateAvailable)
+    {
+        <div class="notice refresh" role="status">
+            New activity data is available.
+            <button class="button" @onclick="() => LoadAsync(_archive.Year, focus: true)">Refresh recap</button>
+        </div>
+    }
+    @if (_archive.Plan == null)
+    {
+        <section class="empty-state">
+            <h2>@(_archive.CurrentYearOpen ? $"No activities in {_archive.Year} yet" : "No past years to explore yet")</h2>
+            <p>@(_archive.CurrentYearOpen ? "New activities count through 31 December." : $"Your {_archive.Today.Year} Trail opens on 15 December.")</p>
+            <a class="button primary" href="/imports">Import files</a>
+        </section>
+    }
+    else
+    {
+        <RecapPlayer @key="(_generation, _archive.Year, _archive.Fingerprint, _archive.Today.Year == _archive.Year)" @ref="_player" View="PlayerView" />
+        <div class="recap-note">
+            <span>@_profileName · @_archive.TimeZoneId</span>
+            <button class="button" @onclick="ShowHelpAsync"><PaceIcon Name="info" Size="16" />How this works</button>
+        </div>
+    }
+    <div class="trail-ui" @key="(_generation, _archive.Year, _archive.Plan == null)" @ref="_shelf">
+        <RecapArchiveShelf Covers="_archive.Covers" Year="_archive.Year" Selected="year => LoadAsync(year, focus: true)" />
+    </div>
+}
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private static readonly string[] Styles = ["trail", "scenes", "cycling", "multisport", "editions", "chapters"];
+    private ElementReference _yearPicker, _shelf;
+    private RecapPlayer? _player;
+    private RecapView? _view;
+    private RecapView PlayerView => _view ??= new(_archive!);
+    private RecapCover[]? _covers;
+    private IJSObjectReference? _module;
+    private string? _error, _profileName;
+    private bool _loading = true, _updateAvailable, _focusPicker;
+    private int _generation;
+    private (long Revision, DateOnly Date) _observed;
+    private RecapArchive? _archive, _mounting, _mounted;
+    private Task? _watch;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Profiles.Changed += ProfileChanged;
+            await LoadAsync();
+            if (!_lifetime.IsCancellationRequested) _watch = WatchAsync(_lifetime.Token);
+            return;
+        }
+        if (_loading || _error != null || _archive == null) return;
+        var current = _archive;
+        // Blazor can render again while the first render is awaiting JS interop.
+        // Only one render may initialize this archive's player.
+        if (_mounting == current) return;
+        _mounting = current;
+        try
+        {
+            if (_focusPicker && _archive.Years.Length > 0)
+            {
+                _focusPicker = false;
+                await _yearPicker.FocusAsync();
+                if (current != _archive) return;
+            }
+            if (current.Years.Length == 0) return;
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", _lifetime.Token, "./js/recap/trail.js");
+            if (current != _archive || _lifetime.IsCancellationRequested) return;
+            if (_covers == null || !_covers.SequenceEqual(current.Covers))
+            {
+                _covers = current.Covers;
+                var covers = current.Covers.Where(c => c.Year != current.Year)
+                    .Select(c => new { c.Year, Ed = RecapEditionPlanner.Cover(c) });
+                await _module.InvokeVoidAsync("mountShelf", _lifetime.Token, _shelf, covers);
+            }
+            if (current != _archive || _lifetime.IsCancellationRequested || _mounted == current) return;
+            if (current.Plan != null && _player != null)
+                await _player.MountAsync(_module, _shelf, _yearPicker, _lifetime.Token);
+            if (current == _archive) _mounted = current;
+        }
+        catch (Exception e) when (e is JSDisconnectedException or OperationCanceledException) { }
+        catch (JSException e)
+        {
+            if (!_lifetime.IsCancellationRequested && current == _archive) Fail(e);
+        }
+        finally
+        {
+            if (_mounting == current) _mounting = null;
+        }
+    }
+
+    private async Task ShowHelpAsync()
+    {
+        if (_module != null && _player != null) await _player.HelpAsync(_module);
+    }
+
+    private void ProfileChanged() => _ = InvokeAsync(() => LoadAsync());
+    private Task ChangeYearAsync(ChangeEventArgs args) =>
+        int.TryParse(args.Value?.ToString(), out var year) ? LoadAsync(year, focus: true) : Task.CompletedTask;
+
+    private async Task LoadAsync(int? year = null, bool focus = false)
+    {
+        var generation = ++_generation;
+        _loading = true;
+        _focusPicker = focus;
+        _updateAvailable = false;
+        _archive = _mounted = null;
+        _view = null;
+        _covers = null;
+        _error = null;
+        StateHasChanged();
+        try
+        {
+            if (!year.HasValue) await Profiles.InitializeAsync();
+            if (_lifetime.IsCancellationRequested || generation != _generation) return;
+            var owner = Profiles.SelectedOwnerId ?? (Profiles.Profiles.Count == 1 ? Profiles.Profiles[0].Id : (Guid?)null);
+            if (owner.HasValue)
+            {
+                _profileName = Profiles.Profiles.First(p => p.Id == owner).DisplayName;
+                var result = await Recaps.OpenAsync(owner.Value, year, includeCovers: true, _lifetime.Token);
+                if (generation == _generation)
+                {
+                    _archive = result;
+                    _observed = (result.Revision, result.Today);
+                    _updateAvailable = result.UpdateAvailable;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception e)
+        {
+            if (!_lifetime.IsCancellationRequested && generation == _generation) Fail(e);
+        }
+        finally
+        {
+            if (!_lifetime.IsCancellationRequested && generation == _generation)
+            {
+                _loading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void Fail(Exception exception)
+    {
+        Logger.LogError(exception, "Could not open the yearly recap.");
+        _error = "Could not open this recap. Try again or check the profile’s reporting timezone.";
+        StateHasChanged();
+    }
+
+    private async Task WatchAsync(CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30), Clock);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                if (_loading || _error != null || _archive is not { } current) continue;
+                // A revision check must never mark a still-loading player as already mounted.
+                if (current.Plan != null && _mounted != current) continue;
+                try
+                {
+                    await CheckForUpdatesAsync(current, token);
+                }
+                catch (Exception e) when (!token.IsCancellationRequested)
+                {
+                    Logger.LogWarning(e, "Could not check for recap updates. Will retry at the next check.");
+                }
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private async Task CheckForUpdatesAsync(RecapArchive current, CancellationToken token)
+    {
+        var zone = ReportingTimeZone.Resolve(current.TimeZoneId);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Clock.GetUtcNow(), zone).DateTime);
+        if (today == _observed.Date && await Recaps.GetRevisionAsync(token) == _observed.Revision) return;
+        if (current != _archive) return;
+        // Unlock the new year in the picker without interrupting an older Trail.
+        var newlyOpen = current.Plan == null && !current.CurrentYearOpen && RecapArchive.IsOpen(today.Year, today);
+        RecapArchive result;
+        try
+        {
+            result = await Recaps.OpenAsync(current.OwnerId, newlyOpen ? null : current.Year, includeCovers: true, token);
+        }
+        catch (ArgumentException e) when (e.ParamName == "ownerId")
+        {
+            // The profile was removed in another window. Refresh the shared picker too.
+            if (current == _archive && !token.IsCancellationRequested) await Profiles.RefreshAsync();
+            return;
+        }
+        if (current != _archive || token.IsCancellationRequested) return;
+        _observed = (result.Revision, result.Today);
+        if (result.Year != current.Year || result.TimeZoneId != current.TimeZoneId ||
+            result.Today.Year != current.Today.Year && current.Year == current.Today.Year || current.Plan == null)
+        {
+            _covers = null;
+            _view = null;
+            _archive = result;
+            _updateAvailable = result.UpdateAvailable;
+        }
+        else if (result.SamePresentationAs(current))
+        {
+            // Unrelated changes and ordinary midnights must not reset the current scene or dialog.
+            _archive = result;
+            if (_mounted == current) _mounted = result;
+            _updateAvailable = result.UpdateAvailable;
+        }
+        else
+        {
+            // Opening an adjacent year may change the running continuation or New Year
+            // comparison. Update the picker and covers while the player keeps its snapshot.
+            _archive = current with { Today = result.Today, Years = result.Years, Covers = result.Covers };
+            if (_mounted == current) _mounted = _archive;
+            _updateAvailable = true;
+        }
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Profiles.Changed -= ProfileChanged;
+        await _lifetime.CancelAsync();
+        if (_watch != null) await _watch;
+        _lifetime.Dispose();
+        if (_module != null)
+        {
+            try { await _module.DisposeAsync(); }
+            catch (JSDisconnectedException) { }
+        }
+    }
+}

@@ -1,0 +1,1115 @@
+@scope (.trail-ui) {
+/* A print for each year. Shared controls and evidence drawers follow the app. */
+.view-mapSpread .ride-trace {
+    --ice: #ffce89;
+}
+.stackLabel {
+    display: none;
+}
+@container (max-width: 430px) {
+    .weekStrip .stackLabel {
+        display: block;
+    }
+    .plate .weekStrip b {
+        display: block;
+        margin-inline: auto;
+        font-variant-numeric: tabular-nums;
+    }
+    .plate .weekStrip small,
+    .plate .weekStrip b {
+        line-height: 16px;
+        min-height: 32px;
+        font-size: 12px;
+        text-align: center;
+    }
+    .plate.accumulated .weekStrip svg {
+        top: 45px;
+    }
+}
+#content {
+    --fog: #eaf1f3;
+}
+#content .trailmark {
+    color: var(--gold);
+}
+#content .intro,
+.edEnd {
+    background: var(--ink);
+}
+.edEnd {
+    padding: 4.5% 6%;
+    min-height: clamp(340px, 43cqw, 500px);
+}
+.edEnd h2 {
+    margin-top: 20px;
+    font-size: clamp(34px, 6cqw, 84px);
+}
+.edEnd p {
+    max-width: 38ch;
+    color: white;
+    font-size: clamp(17px, 2cqw, 24px);
+}
+.edEnd .endBtns {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 24px;
+}
+.edEnd .endBtns button {
+    margin: 0;
+}
+.postOpts {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+.postOpts label {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    font-weight: 600;
+    cursor: pointer;
+}
+.postOpts input {
+    accent-color: var(--green);
+    width: 18px;
+    height: 18px;
+}
+#printOut img {
+    width: 100%;
+    border-radius: 8px;
+    display: block;
+}
+#printOut a {
+    display: block;
+    text-decoration: none;
+    padding: 12px;
+    text-align: center;
+    border-radius: 8px;
+    margin-top: 12px;
+}
+.routeNav {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    background: var(--ink);
+    color: white;
+    padding: 13px 5%;
+    border-top: 1px solid #fff2;
+}
+.act {
+    display: grid;
+    gap: 3px;
+    min-width: 175px;
+}
+.act small,
+.edTile small {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--gold);
+    font-weight: 650;
+}
+.act b {
+    font-size: 15px;
+    letter-spacing: -0.02em;
+}
+.curve {
+    position: relative;
+    flex: 1;
+    height: 46px;
+}
+.curve > svg {
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: #ffffff42;
+    stroke-width: 2;
+}
+.curve .lit {
+    stroke: var(--gold);
+}
+.curve button {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 34px;
+    min-height: 34px;
+    border-radius: 50%;
+}
+.curve button i {
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    color: var(--ink);
+    box-shadow: 0 0 0 3px var(--ink);
+    background: var(--gold);
+}
+.curve button:disabled {
+    opacity: 1;
+}
+.curve button:disabled i {
+    width: 10px;
+    height: 10px;
+    background: var(--ink);
+    border: 2px solid #ffffff72;
+}
+.curve button:hover:enabled i,
+.curve button[aria-current] i {
+    box-shadow:
+        0 0 0 3px var(--ink),
+        0 0 0 5px var(--gold);
+}
+.curve button[aria-current] {
+    cursor: default;
+}
+.frame footer {
+    padding-block: 12px;
+}
+#content .plate {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-height: clamp(430px, 46cqw, 585px);
+    padding: 4.7% 6%;
+    gap: 21px;
+    color: white;
+    text-align: center;
+    background: var(--ink);
+}
+#content .plate.sidePrint {
+    align-items: flex-start;
+    text-align: left;
+}
+.plate:not(.sidePrint) .scenery {
+    opacity: 0.26;
+}
+.plate.sidePrint .scenery {
+    opacity: 0.89;
+}
+.plate .kicker {
+    justify-content: center;
+}
+.sidePrint .kicker {
+    justify-content: flex-start;
+}
+.sidePrint .plateCopy {
+    width: 57%;
+}
+.plateCopy h2 {
+    font-size: clamp(36px, 5.2cqw, 74px);
+    line-height: 1.04;
+    letter-spacing: -0.05em;
+    margin: 15px 0;
+    text-wrap: balance;
+}
+.plateCopy p {
+    font-size: clamp(16px, 1.8cqw, 22px);
+    line-height: 1.45;
+    max-width: 62ch;
+    margin: auto;
+    text-wrap: pretty;
+    color: #f6faf9;
+}
+.sidePrint p {
+    margin: 0;
+    max-width: 35ch;
+}
+.plate > .evidence {
+    color: #fff;
+    border-bottom: 1px solid #fff7;
+    border-radius: 0;
+}
+.plate > .evidence:hover {
+    color: var(--gold);
+}
+.plate > small,
+.sunStory figcaption {
+    font-size: 14px;
+    line-height: 1.4;
+    color: #edf4f6;
+}
+.plate.type h2,
+.plate.origin h2,
+.plate.summit h2,
+.plate.beacon h2 {
+    font-size: clamp(47px, 7.8cqw, 115px);
+}
+.plate.type em {
+    display: block;
+    font-size: 1.5em;
+}
+.plate.type .scenery {
+    opacity: 0.42;
+}
+.plate.summit .plateCopy {
+    margin-top: 7%;
+}
+.originTape {
+    display: grid;
+    gap: 9px;
+    width: 50%;
+}
+.originTape span {
+    display: grid;
+    grid-template-columns: 58px 1fr 70px;
+    gap: 10px;
+    font-size: 14px;
+    align-items: center;
+}
+.originTape i {
+    display: block;
+    min-width: 6px;
+    height: 6px;
+    background: var(--gold);
+    border-radius: 6px;
+}
+.fare {
+    background: #ffefd0;
+    color: #11332f;
+    border-radius: 5px;
+    padding: 15px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    transform: rotate(-2deg);
+    box-shadow: 0 7px 22px #0002;
+}
+.fare strong {
+    border-left: 2px dashed #11332f55;
+    padding-left: 17px;
+}
+.duet {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(90%, 880px);
+    gap: 18px;
+}
+.edTile,
+.highCards button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: clamp(15px, 2.4cqw, 34px);
+    gap: 9px;
+    background: #08172685;
+    border-radius: 12px;
+    border: 1px solid #fff3;
+}
+.edTile strong {
+    font-size: clamp(26px, 4.2cqw, 61px);
+    letter-spacing: -0.05em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+.edTile span {
+    font-size: 15px;
+    color: #e5efee;
+}
+.tickets .edTile {
+    background: #f8f2ed;
+    color: var(--ink);
+    border: 0;
+    border-bottom: 5px dotted var(--ink);
+    border-radius: 5px;
+}
+.tickets .edTile span,
+.tickets .edTile small {
+    color: var(--ink);
+}
+.twinLanes .duet {
+    grid-template-columns: 1fr;
+    gap: 8px;
+}
+.twinLanes .edTile {
+    flex-direction: row;
+    justify-content: space-between;
+    border: 0;
+    border-left: 4px solid var(--gold);
+    padding: 12px 4%;
+}
+.versus .edTile:last-child {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+.versus .edTile:first-child {
+    background: #ffffff0e;
+}
+.plate button:hover:not(.evidence) {
+    box-shadow: inset 0 0 0 2px var(--gold);
+}
+.echoDots {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    max-width: 670px;
+    gap: 4px;
+}
+.echoDots button {
+    width: 40px;
+}
+.echoDots i {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: #fff3;
+}
+.echoDots .hit i {
+    background: var(--gold);
+}
+.echoDots .ring i {
+    outline: 2px solid white;
+    outline-offset: 4px;
+}
+.counts {
+    display: grid;
+    gap: 12px;
+    max-width: 640px;
+    width: 95%;
+    text-align: left;
+}
+.counts div {
+    display: grid;
+    grid-template-columns: 78px 1fr 40px;
+    gap: 12px;
+    align-items: center;
+}
+.counts i {
+    height: 16px;
+    border-radius: 4px;
+}
+.rideTape,
+.highCards {
+    display: flex;
+    width: min(820px, 100%);
+    gap: 8px;
+}
+.rideTape button,
+.highCards button {
+    flex: 1;
+    flex-direction: column;
+    padding: 17px 5px;
+}
+.rideTape button {
+    background: #5b7c98a8;
+}
+.rideTape .out {
+    background: var(--gold);
+    color: var(--ink);
+}
+.rideTape b,
+.highCards b {
+    font-size: clamp(19px, 2.9cqw, 38px);
+    letter-spacing: -0.04em;
+}
+.highCards svg {
+    width: 100%;
+    max-height: 160px;
+}
+.odo {
+    font-size: clamp(29px, 5cqw, 72px);
+    font-weight: 650;
+    letter-spacing: -0.04em;
+}
+.odo i {
+    display: inline-block;
+    background: linear-gradient(#0b1c21, #355255, #0b1c21);
+    padding: 0.14em 0.26em;
+    border-radius: 8px;
+    border: 1px solid #fff4;
+    margin: 0 4px;
+    color: var(--gold);
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+}
+.ruler {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    width: 82%;
+    background: repeating-linear-gradient(90deg, #fffe 0 1px, transparent 1px 2%) 0 0 / 100% 14px no-repeat;
+    border-top: 2px solid var(--gold);
+    margin-top: 28px;
+    padding-top: 22px;
+    font-size: 15px;
+}
+.ruler i {
+    position: absolute;
+    top: -28px;
+    border-left: 2px solid var(--gold);
+    color: var(--gold);
+}
+.weekStrip {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    position: relative;
+    gap: 0;
+}
+.weekStrip > :is(button, div) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    padding: 6px 0;
+    border-radius: 5px;
+}
+.weekStrip b {
+    font-size: clamp(12px, 1.65cqw, 22px);
+    letter-spacing: -0.02em;
+    line-height: 22px;
+}
+.weekStrip small {
+    color: #f5f6f9;
+    font-size: clamp(12px, 1.6cqw, 17px);
+    line-height: 20px;
+}
+.weekStrip span {
+    width: 100%;
+    height: 120px;
+    color: var(--gold);
+}
+.ridgeWeek .weekStrip span {
+    clip-path: polygon(0 100%, 50% calc(100% - var(--v) * 100%), 100% 100%);
+    background: linear-gradient(112deg, #fafeff 48%, #84bfdf 49%);
+}
+.accumulated .weekStrip svg {
+    position: absolute;
+    pointer-events: none;
+    width: 100%;
+    height: 120px;
+    top: 33px;
+    color: var(--gold);
+}
+.calendar .weekStrip {
+    gap: 5px;
+}
+.calendar .weekStrip > :is(button, div) {
+    padding: 14px 0;
+    background: #05153178;
+    border: 1px solid #ffffff26;
+}
+.calendar .weekStrip > button {
+    background: #ffffff21;
+}
+.calendar .weekStrip span {
+    height: 26px;
+}
+
+/* Start-time views */
+.sunStory figure {
+    width: min(780px, 100%);
+    display: grid;
+    gap: 8px;
+}
+.sunStory figcaption {
+    margin-top: 5px;
+}
+.sunStory:is(.compare, .seasons, .lines) figure button {
+    display: grid;
+    grid-template-columns: 90px 1fr 70px 58px;
+    gap: 12px;
+    padding: 4px 10px;
+    text-align: left;
+    background: #04172762;
+}
+.sunStory:is(.compare, .seasons) figure button span {
+    background: #ffffff1a;
+    border-radius: 4px;
+}
+.sunStory:is(.compare, .seasons) figure button i {
+    display: block;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--gold);
+}
+.sunStory figure strong,
+.sunStory figure small {
+    text-align: right;
+}
+.sunStory figure small {
+    font-size: 14px;
+    color: var(--gold);
+}
+.sunStory.lines figure button {
+    grid-template-columns: 80px minmax(0, 1fr) 126px;
+}
+.lines figure svg {
+    width: 100%;
+    height: 62px;
+    overflow: visible;
+}
+.lines figure span {
+    display: grid;
+    gap: 4px;
+    text-align: right;
+    font-size: 15px;
+}
+.lines .hourAxis {
+    margin: 0 148px 0 102px;
+}
+.orbitKey {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7%;
+}
+.orbitKey svg {
+    width: min(47%, 290px);
+}
+.orbitKey > div {
+    display: grid;
+    gap: 5px;
+}
+.orbitKey button {
+    display: grid;
+    grid-template-columns: 12px 80px 55px 30px;
+    text-align: left;
+    padding: 7px;
+    background: #04172762;
+}
+.orbitKey i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+.orbitKey span {
+    color: var(--gold);
+}
+.hourDial .orbitKey {
+    gap: 4%;
+}
+.sunStory.hourDial .plateCopy,
+.sunStory.rings .plateCopy {
+    max-width: 760px;
+}
+.hourAxis {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    color: #eff4f4;
+}
+.hourHorizon {
+    height: 119px;
+    display: flex;
+    align-items: end;
+    gap: 4px;
+    border-bottom: 1px solid #fff9;
+}
+.hourHorizon i {
+    display: block;
+    flex: 1;
+    background: linear-gradient(var(--tone), var(--mid));
+    height: calc(100% * var(--v));
+    border-radius: 3px 3px 0 0;
+}
+.sunset .hourHorizon {
+    border: 0;
+    background: linear-gradient(transparent 25%, #ffb46930);
+}
+.sunset .hourHorizon i {
+    height: calc(var(--v) * 94%);
+    background: linear-gradient(var(--gold), transparent);
+    position: relative;
+    width: 2px;
+    max-width: 2px;
+    margin-inline: auto;
+}
+.sunset .hourHorizon i:before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: -4px;
+    background: var(--gold);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+.peakLink {
+    font-size: 15px;
+    color: var(--gold);
+    justify-self: center;
+    padding: 0 8px;
+}
+#content .sunStory.sunset .scenery {
+    opacity: 0.42;
+}
+#content .frame:has(.routeNav):not(.finale) {
+    overflow: clip;
+}
+#content #stage + footer {
+    position: sticky;
+    bottom: 0;
+    background: #fff;
+    z-index: 3;
+}
+@media (max-height: 820px) and (min-width: 800px) {
+    #content .plate {
+        padding-block: 25px;
+        gap: 14px;
+        min-height: clamp(395px, 43cqw, 500px);
+    }
+    .plateCopy h2 {
+        margin-block: 10px;
+    }
+    .orbitKey svg {
+        width: min(44%, 232px);
+    }
+    .lines figure svg {
+        height: 48px;
+    }
+    .routeNav {
+        padding-block: 10px;
+    }
+}
+#content .frame article:not(.plate, .intro, .trailClock) .scenery {
+    opacity: 0.52;
+}
+#content .frame article:is(.rideScene, .scene:not(.intro)) {
+    background: var(--ink);
+}
+#content .frame article:is(.scene, .rideScene):not(.intro) .story {
+    text-shadow: 0 1px 5px #05152438;
+}
+@container (min-width:801px) {
+    .view-reverse .rideScene .story,
+    .view-reverse .scene .story {
+        order: 2;
+    }
+    .view-reverse .rideScene .scenery {
+        transform: scaleX(-1);
+    }
+    .view-reverse .rideScene .story {
+        padding-left: 3%;
+    }
+    .view-wide article:is(.rideScene, .scene),
+    .view-mapSpread .rideScene {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 20px;
+        align-items: stretch;
+    }
+    .view-wide article:is(.rideScene, .scene) .story,
+    .view-mapSpread .rideScene .story {
+        display: grid;
+        align-items: center;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 6%;
+        width: 100%;
+        max-width: none;
+    }
+    .view-wide article .story .kicker,
+    .view-mapSpread .story .kicker {
+        grid-column: 1;
+    }
+    .view-wide article .story h2,
+    .view-mapSpread .story h2 {
+        grid-column: 1;
+        grid-row: 2/4;
+        font-size: clamp(35px, 4.7cqw, 63px);
+        margin: 10px 0 0;
+    }
+    .view-wide article .story p,
+    .view-mapSpread .story p {
+        grid-column: 2;
+        grid-row: 1/3;
+        max-width: 100%;
+    }
+    .view-wide article .story .evidence,
+    .view-mapSpread .story .evidence {
+        margin-top: 5px;
+        grid-column: 2;
+        justify-self: start;
+    }
+    .view-wide article .side,
+    .view-wide article .rideVisual,
+    .view-mapSpread .rideVisual {
+        width: 100%;
+        max-width: none;
+    }
+    .view-wide article .side {
+        margin: 0;
+    }
+    .view-mapSpread .rideVisual {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+        gap: 14px;
+    }
+    .view-mapSpread .gpsArt {
+        grid-area: 1/1/4/2;
+        max-height: 230px;
+        margin: 0;
+    }
+    .view-mapSpread .rideCap {
+        align-self: end;
+    }
+    .view-mapSpread .rideHint {
+        align-self: start;
+        text-align: center;
+    }
+    .view-wide .mx-strokes .rideVisual {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        column-gap: 4%;
+        align-items: center;
+    }
+    .view-wide .mx-strokes .mxLake {
+        grid-area: 1/1/3/2;
+    }
+    .view-wide .mx-strokes .rideCap {
+        grid-area: 1/2;
+    }
+    .view-wide .mx-strokes .mxWater {
+        grid-area: 2/2/4/3;
+    }
+    .view-wide .mx-strokes .mxLink {
+        grid-area: 3/1;
+    }
+    .view-wide .mx-strokes .rideHint {
+        grid-column: 1/-1;
+        text-align: center;
+        margin-top: 8px;
+    }
+    .view-wide .mx-strokes .rideVisual,
+    .view-mapSpread .rideVisual {
+        padding: 16px 3%;
+    }
+}
+@container (max-width:800px) {
+    .routeNav {
+        padding: 10px 5%;
+        gap: 10px;
+    }
+    .act {
+        min-width: 145px;
+    }
+    .act b {
+        font-size: 13px;
+    }
+    .act small {
+        font-size: 10px;
+    }
+    .plate .sidePrint {
+        min-height: 430px;
+    }
+    .sidePrint .plateCopy {
+        width: 74%;
+    }
+    .duet {
+        width: 100%;
+        gap: 8px;
+    }
+    .originTape {
+        width: 80%;
+    }
+    .edEnd p {
+        max-width: 28ch;
+    }
+}
+@container (max-width:610px) {
+    #content .plate {
+        padding: 28px 18px;
+        gap: 17px;
+        min-height: 420px;
+    }
+    #content .plateCopy h2 {
+        font-size: clamp(29px, 8cqw, 42px);
+    }
+    #content :is(.type, .origin, .beacon, .summit) .plateCopy h2 {
+        font-size: clamp(35px, 9cqw, 52px);
+    }
+    .sidePrint .plateCopy,
+    .originTape {
+        width: 100%;
+    }
+    #content .plate.sidePrint .scenery {
+        opacity: 0.38;
+    }
+    .plateCopy p {
+        font-size: 16px;
+        line-height: 1.45;
+    }
+    .plate .kicker {
+        font-size: 10px;
+        letter-spacing: 0.1em;
+    }
+    .fare {
+        padding: 10px;
+        gap: 7px;
+        font-size: 13px;
+    }
+    .fare strong {
+        padding-left: 8px;
+    }
+    .edTile strong {
+        font-size: clamp(18px, 5.5cqw, 28px);
+    }
+    .edTile {
+        padding: 16px 3px;
+    }
+    .edTile span,
+    .edTile small {
+        font-size: 12px;
+    }
+    .twinLanes .edTile {
+        flex-wrap: wrap;
+    }
+    .plate > small,
+    .sunStory figcaption {
+        font-size: 13px;
+    }
+    .routeNav {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 10px 14px 5px;
+        gap: 4px;
+    }
+    .act {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .curve {
+        flex: 0 0 46px;
+    }
+    .curve button {
+        width: 28px;
+        min-height: 28px;
+    }
+    .curve button i {
+        width: 20px;
+        height: 20px;
+    }
+    .curve button svg {
+        width: 13px;
+        height: 13px;
+    }
+    .routeNav {
+        padding-block: 12px;
+    }
+    .edEnd .scenery {
+        width: 170%;
+        height: 100%;
+        inset: auto 0 0 auto;
+        opacity: 0.5;
+        mask-image: linear-gradient(90deg, transparent 35%, #000 85%);
+    }
+    .echoDots button {
+        width: 30px;
+        min-height: 32px;
+    }
+    .highCards,
+    .rideTape {
+        gap: 3px;
+    }
+    .highCards b {
+        font-size: 14px;
+    }
+    .rideTape button small,
+    .highCards button small {
+        font-size: 11px;
+    }
+    .rideTape button,
+    .highCards button {
+        padding: 12px 1px;
+    }
+    .weekStrip small,
+    .weekStrip b {
+        font-size: 11px;
+        line-height: 15px;
+        text-align: center;
+        min-height: 30px;
+    }
+    .weekStrip b {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .accumulated .weekStrip svg {
+        top: 43px;
+    }
+    .calendar .weekStrip {
+        gap: 2px;
+    }
+    .sunStory:is(.compare, .seasons, .lines) figure button {
+        grid-template-columns: 63px 1fr 48px 34px;
+        font-size: 13px;
+        gap: 5px;
+        padding: 4px;
+    }
+    .sunStory figure small {
+        font-size: 12px;
+    }
+    .sunStory.lines figure button {
+        grid-template-columns: 53px 1fr 91px;
+    }
+    .lines figure span,
+    .hourAxis {
+        font-size: 12px;
+    }
+    .lines .hourAxis {
+        margin: 0 100px 0 62px;
+    }
+    .orbitKey {
+        flex-direction: column;
+        gap: 10px;
+    }
+    .orbitKey svg {
+        width: min(78%, 200px);
+    }
+    .orbitKey button {
+        grid-template-columns: 12px 90px 65px 40px;
+        font-size: 14px;
+        min-height: 34px;
+    }
+    .edEnd {
+        padding: 29px 21px;
+        min-height: 360px;
+    }
+    .edEnd p {
+        max-width: 22ch;
+    }
+    .edEnd .scenery {
+        opacity: 0.45;
+    }
+    .edEnd .endBtns {
+        margin-top: 16px;
+    }
+    .sunset .hourHorizon i:before {
+        width: 7px;
+        height: 7px;
+        left: -2.5px;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .plate .plateCopy,
+    .routeNav .act {
+        animation: edIn 0.46s ease both;
+    }
+    .ed-heights .plate .plateCopy {
+        animation-name: edUp;
+    }
+    .ed-echo .edTile:nth-child(1),
+    .ed-worlds .edTile:nth-child(1) {
+        animation: edLeft 0.55s ease both;
+    }
+    .ed-echo .edTile:nth-child(2),
+    .ed-worlds .edTile:nth-child(2) {
+        animation: edRight 0.55s ease both;
+    }
+    .ed-weave .plate .plateCopy,
+    .ed-stride .plate .plateCopy {
+        animation-name: edRight;
+    }
+    .odo i,
+    .ed-repeat .plate h2 {
+        animation: edUp 0.5s ease both;
+    }
+    .odo i:nth-child(even) {
+        animation-delay: 0.1s;
+    }
+    .curve path.current {
+        stroke-dasharray: 1;
+        animation: drawSegment 0.56s ease both;
+    }
+    @keyframes drawSegment {
+        from {
+            stroke-dashoffset: 1;
+        }
+    }
+    .originTape i,
+    .ruler,
+    .counts i {
+        animation: edAcross 0.6s ease both;
+        transform-origin: left;
+    }
+    .curve button[aria-current] i {
+        animation: edDot 0.6s ease both;
+    }
+}
+@keyframes edDot {
+    0% {
+        transform: scale(0.4);
+    }
+    65% {
+        transform: scale(1.18);
+    }
+}
+@keyframes edAcross {
+    from {
+        transform: scaleX(0.05);
+    }
+}
+@keyframes edIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+@keyframes edUp {
+    from {
+        opacity: 0;
+        transform: translateY(28px);
+    }
+}
+@keyframes edLeft {
+    from {
+        opacity: 0;
+        transform: translateX(-22px);
+    }
+}
+@keyframes edRight {
+    from {
+        opacity: 0;
+        transform: translateX(22px);
+    }
+}
+
+.edEnd .edDates {
+    font-size: 14px;
+    margin-top: 8px;
+    opacity: 0.92;
+}
+/* Large values and many outings still have a bounded chart area. */
+.plate .edTile strong,
+.plateCopy h2,
+.edEnd p {
+    overflow-wrap: anywhere;
+}
+.rideTape {
+    flex-wrap: wrap;
+}
+.rideTape button {
+    min-width: 55px;
+}
+.edTile span {
+    font-variant-numeric: tabular-nums;
+}
+.plate .evidence {
+    text-align: center;
+}
+.plate .multiStarts {
+    font-size: 14px;
+}
+.postOpts small {
+    color: inherit;
+}
+@container (max-width:610px) {
+    .plate .weekStrip b {
+        overflow-wrap: anywhere;
+    }
+    .plate .lines figure span {
+        overflow-wrap: anywhere;
+    }
+}
+}

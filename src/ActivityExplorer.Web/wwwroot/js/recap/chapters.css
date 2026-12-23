@@ -1,0 +1,1321 @@
+@scope (.trail-ui) {
+.chScene {
+    color: #f7fbfa;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: clamp(420px, 46cqw, 575px);
+    padding: 4.7% 5.6%;
+    display: grid;
+    align-items: center;
+    gap: 4.8%;
+    background: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+.chScene > * {
+    min-width: 0;
+}
+.chSplit {
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+}
+.chWide {
+    justify-items: center;
+    align-content: center;
+    gap: 20px;
+    text-align: center;
+    padding-block: 3.3%;
+}
+.chWide .kicker {
+    justify-content: center;
+}
+.chapText h2 {
+    font-size: clamp(36px, 5.1cqw, 72px);
+    line-height: 1.04;
+    letter-spacing: -0.058em;
+    margin: 19px 0 16px;
+    font-weight: 690;
+}
+.chSplit h2 em {
+    display: block;
+}
+.chapText p {
+    font-size: clamp(16px, 1.8cqw, 22px);
+    line-height: 1.48;
+    text-wrap: pretty;
+    color: #e0e9eb;
+}
+.chapText p b {
+    color: white;
+}
+.chWide p {
+    max-width: 65ch;
+    margin: auto;
+    text-wrap: balance;
+}
+.chWide .chapText h2 {
+    margin: 12px auto;
+}
+.chapText .evidence,
+.summitBoard .evidence {
+    color: white;
+    margin-top: 18px;
+    border-radius: 0;
+    border-bottom: 1px solid #fff7;
+}
+.chScene button:hover,
+.chScene button:focus-visible {
+    filter: brightness(1.13);
+}
+.chapText .evidence:hover,
+.summitBoard .evidence:hover {
+    color: var(--gold);
+}
+.pageHint,
+.roadNote {
+    display: block;
+    color: #cadada;
+    margin-top: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.45;
+}
+.rivals.chScene {
+    overflow: clip;
+}
+.chScene.triple {
+    background: radial-gradient(ellipse at 75% 30%, #266664, #102f37 66%, #071f29);
+}
+.triple:before,
+.rivals:before,
+.breakaway:before,
+.lanes:before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: repeating-linear-gradient(90deg, transparent 0 58px, #fff1 59px 60px);
+    mask-image: linear-gradient(90deg, transparent, #0006);
+}
+.gauges {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+}
+.gauges > div {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+}
+.gauges small {
+    font-size: clamp(12px, 1.35cqw, 16px);
+    color: #bfdfdb;
+}
+.gauges strong {
+    font-size: clamp(20px, 2.7cqw, 38px);
+    letter-spacing: -0.04em;
+}
+.gauges .icon,
+.converge > svg {
+    color: var(--gold);
+}
+.converge > svg {
+    width: 100%;
+    margin-top: 11px;
+    display: block;
+}
+.seal {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: fit-content;
+    margin: 6px auto 0;
+    padding: 14px 21px;
+    border-radius: 30px;
+    background: var(--gold);
+    color: #153b3c;
+    font-size: clamp(17px, 2cqw, 24px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+}
+.seal span {
+    border-left: 1px solid #102f3755;
+    padding-left: 9px;
+    font-weight: 500;
+    font-size: 0.81em;
+}
+.rivals {
+    background: radial-gradient(ellipse at 80% 60%, #91434a, #3a1c30 60%, #1e1b2e);
+}
+.handle {
+    display: grid;
+    place-items: center;
+    position: relative;
+}
+.handle:before {
+    content: '';
+    position: absolute;
+    left: -5%;
+    right: -30%;
+    height: 50px;
+    border-radius: 32px;
+    transform: rotate(-8deg);
+    background:
+        repeating-linear-gradient(108deg, transparent 0 12px, #030c16aa 13px 15px),
+        linear-gradient(#191d20, #52545f 20%, #13121e 71%, #181b23);
+    box-shadow: 0 12px 20px #0005;
+}
+.computer {
+    position: relative;
+    padding: 16px 21px 13px;
+    max-width: 455px;
+    width: 100%;
+    border: 5px solid #413d46;
+    outline: 2px solid #171323;
+    background: linear-gradient(113deg, #272832, #11111a 76%);
+    border-radius: 34px;
+    box-shadow:
+        0 24px 44px #12051577,
+        inset 0 3px #ffffff18;
+}
+.computerHead,
+.deviceButtons {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: #d4d7d1;
+    margin: 0 5px 13px;
+}
+.computerHead span {
+    margin-left: auto;
+    font-size: 10px;
+}
+.lcd {
+    color: #122b2a;
+    background:
+        repeating-linear-gradient(#112f2709 0 1px, transparent 1px 3px), linear-gradient(139deg, #d4e4bc, #a2b892);
+    padding: 18px 4%;
+    border: 3px solid #6c776a;
+    border-radius: 10px;
+    box-shadow: inset 0 2px 6px #07191180;
+    font-variant-numeric: tabular-nums;
+}
+.lcdLabels,
+.lcdRow {
+    display: grid;
+    grid-template-columns: 0.73fr 1fr 1fr;
+    align-items: baseline;
+    gap: 5px;
+    text-align: right;
+    width: 100%;
+    font-size: clamp(13px, 1.56cqw, 20px);
+}
+.lcdLabels small {
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    font-size: 0.73em;
+}
+.lcdRow span,
+.lcdLabels small:first-child {
+    text-align: left;
+}
+.lcdRow {
+    border-top: 1px solid #24372177;
+    margin: 9px 0 0;
+    padding: 10px 0 0;
+    border-radius: 0;
+}
+.lcdRow strong {
+    font:
+        700 clamp(15px, 1.95cqw, 25px)/1.2 'Consolas',
+        monospace;
+    letter-spacing: -0.08em;
+}
+.lcdWin small {
+    display: block;
+    padding: 2px 4px;
+    letter-spacing: 0.05em;
+    margin: 4px 0 0 auto;
+    font:
+        700 10px/1.1 'Segoe UI',
+        sans-serif;
+    color: #d0e6b9;
+    background: #152a24;
+    width: fit-content;
+}
+.lcdRow:hover {
+    background: #fff3;
+}
+.deviceButtons {
+    margin: 13px 13px 1px;
+}
+.deviceButtons i,
+.deviceButtons b {
+    width: 31px;
+    height: 7px;
+    box-shadow:
+        inset 0 1px #fff3,
+        0 1px 1px #000;
+    background: #45434a;
+    border-radius: 9px;
+}
+.deviceButtons b {
+    background: var(--gold);
+    width: 39px;
+}
+.journal,
+.diary,
+.calendarDuel {
+    background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--mid), #10212c 35%), var(--ink) 85%);
+}
+.spread {
+    grid-template-columns: 0.76fr 1.24fr;
+    gap: 3.5%;
+    padding-inline: 4.5%;
+}
+.spread h2 {
+    font-size: clamp(32px, 4.4cqw, 62px);
+}
+.paperBook {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    width: 100%;
+    max-width: 705px;
+    margin: auto;
+    border-radius: 15px;
+    position: relative;
+}
+.journalPage {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    align-content: start;
+    align-items: start;
+    gap: 16px;
+    justify-content: stretch;
+    min-width: 0;
+    padding: clamp(12px, 1.6cqw, 22px);
+    background: #fff9e9;
+    color: #152e33;
+    box-shadow:
+        0 4px #d2cdbc,
+        0 7px #fff3d4,
+        0 16px 24px #0004;
+    border-radius: 13px 2px 2px 13px;
+}
+.journalPage:nth-child(2) {
+    border-radius: 2px 13px 13px 2px;
+}
+.pageDate,
+.pageFoot {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    width: 100%;
+    font:
+        italic 600 clamp(21px, 2.35cqw, 32px)/1.2 Georgia,
+        serif;
+    letter-spacing: -0.045em;
+    gap: 4px;
+}
+.pageDate small,
+.pageFoot {
+    font:
+        650 clamp(12px, 1.32cqw, 16px)/1.25 'Segoe UI',
+        sans-serif;
+    letter-spacing: 0;
+    color: #465551;
+}
+.pageFoot {
+    justify-content: center;
+    border-top: 1px solid #abb8b4;
+    padding-top: 10px;
+}
+.journalGrid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-content: start;
+    align-items: center;
+    justify-items: center;
+    gap: 5px 1px;
+    font-size: clamp(12px, 1.25cqw, 16px);
+}
+.journalGrid i {
+    font-style: normal;
+    height: clamp(22px, 2.7cqw, 34px);
+    width: 100%;
+    max-width: 31px;
+    display: grid;
+    place-items: center;
+    font-weight: 550;
+    color: #61645f;
+}
+.journalGrid small {
+    color: #6e7163;
+    margin-bottom: 4px;
+    font-weight: 740;
+}
+.journalGrid .written {
+    border: 1.6px solid #ab502e;
+    font-weight: 720;
+    color: #89351e;
+    background: #f8bf721c;
+    border-radius: 48% 54% 46% 56%;
+}
+.journalGrid .written:nth-child(odd) {
+    transform: rotate(-5deg);
+    border-radius: 55% 43% 50% 45%;
+}
+.diary .paperBook {
+    max-width: 365px;
+    display: block;
+    transform: rotate(2deg);
+}
+.diary .journalPage {
+    border-radius: 9px;
+    width: 100%;
+    padding: 6% 8%;
+    gap: 12px;
+    box-shadow:
+        -5px 4px #e7decb,
+        -8px 7px #fff3d4,
+        -15px 20px 36px #0004;
+}
+.diary .paperBook:after {
+    content: '';
+    position: absolute;
+    width: 34%;
+    height: 26px;
+    left: 34%;
+    top: -12px;
+    background: #d5b97acc;
+    transform: rotate(-7deg);
+    pointer-events: none;
+}
+.calendarDuel .journalPage {
+    background: #e8eaf9;
+    color: #1f2348;
+    box-shadow: none;
+    border-radius: 12px;
+}
+.calendarDuel .paperBook {
+    gap: 10px;
+}
+.calendarDuel .journalGrid i:not(.written) {
+    color: transparent;
+}
+.calendarDuel .written {
+    background: color-mix(in srgb, #443491 calc(var(--density) * 100%), #6764ad);
+    border: none;
+    color: white;
+    border-radius: 5px !important;
+    transform: none !important;
+}
+.calendarDuel .pageFoot {
+    border-top-color: #999bbe;
+    color: #32316b;
+}
+.compareKm {
+    grid-column: span 2;
+    display: grid;
+    gap: 10px;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 4px;
+}
+.compareKm i {
+    height: 7px;
+    border-radius: 12px;
+    background: #fff2;
+}
+.compareKm i:after {
+    content: '';
+    display: block;
+    width: calc(var(--v) * 100%);
+    height: 100%;
+    background: var(--gold);
+    border-radius: inherit;
+}
+.clue {
+    background: linear-gradient(140deg, #18304c, #0b2233);
+    grid-template-columns: 1.1fr 1fr;
+    --ice: #78dadd;
+    --gold: #ffbf7d;
+}
+.mapField.rideVisual {
+    width: 100%;
+    padding: 0;
+    min-width: 0;
+    min-height: 0;
+    background: transparent;
+    box-shadow: none;
+    border: none;
+    position: relative;
+}
+.routeSheet {
+    display: block;
+    width: 100%;
+    height: clamp(288px, 32cqw, 435px);
+}
+.mapCtrl {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 8px;
+}
+.mapCtrl button {
+    font-size: 14px;
+    min-height: 37px;
+    padding: 4px 12px;
+    color: #dce7ed;
+    border: 1px solid #ffffff26;
+}
+.mapCtrl button[aria-pressed='true'] {
+    background: #e4edf9;
+    color: #142738;
+}
+.mapCtrl i {
+    width: 10px;
+    height: 10px;
+    background: var(--gold);
+    border-radius: 50%;
+}
+.mapCtrl button:last-child i {
+    background: var(--ice);
+}
+.summer {
+    background: #112f39;
+}
+.summer .chapText {
+    grid-row: 1;
+}
+.seasonPanels {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    width: 93%;
+}
+.seasonCard {
+    position: relative;
+    display: grid;
+    align-content: end;
+    justify-items: start;
+    gap: 1px;
+    color: #fff4d8;
+    text-align: left;
+    overflow: hidden;
+    isolation: isolate;
+    aspect-ratio: 1.3;
+    padding: 6%;
+    border-radius: 13px;
+}
+.seasonCard svg,
+.seasonCard:after {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -2;
+}
+.seasonCard:after {
+    content: '';
+    z-index: -1;
+    background: linear-gradient(transparent 27%, #051623bb 88%);
+}
+.seasonCard small {
+    font-size: 13px;
+}
+.seasonCard span {
+    position: absolute;
+    top: 7%;
+    left: 7%;
+    font-size: 14px;
+    text-shadow: 0 0 6px #0e2531;
+}
+.seasonCard b {
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    font-size: clamp(24px, 3cqw, 41px);
+}
+.room {
+    background: linear-gradient(110deg, #081e2f, #163d46 70%, #2e3534);
+    padding-block: 3.2%;
+}
+.trainer {
+    width: 100%;
+    max-height: 430px;
+    overflow: visible;
+}
+.venueRow {
+    display: flex;
+    gap: 5%;
+    margin-top: 24px;
+}
+.venue {
+    display: grid;
+    text-align: left;
+    gap: 2px;
+    font-size: clamp(15px, 1.7cqw, 19px);
+    justify-items: start;
+    justify-content: start;
+    padding: 0 0 0 12px;
+    border-left: 2px solid var(--gold);
+    border-radius: 0;
+}
+.venue:hover,
+.laneKey button:hover {
+    background: #fff1;
+}
+.venue small {
+    color: #b3cbc9;
+}
+.venue b {
+    font-size: 1.15em;
+}
+.venue span {
+    font-weight: 450;
+}
+
+.snowArt,
+.roadArt {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--ink);
+    opacity: 0.55;
+}
+.countdown {
+    background: linear-gradient(125deg, #0e283f, #163856);
+}
+.summitBoard {
+    display: grid;
+    justify-items: center;
+    background: linear-gradient(#041325aa, #122b3be6);
+    padding: 30px 12px;
+    border: 1px solid #fff3;
+    border-radius: 20px;
+    backdrop-filter: blur(8px);
+}
+.rankPick {
+    display: flex;
+    gap: 12px;
+}
+.rankPick button {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: 1px solid #fff8;
+    font-size: 23px;
+}
+.rankPick button[aria-pressed='true'] {
+    color: var(--ink);
+    background: var(--gold);
+    border-color: transparent;
+}
+.summitBoard [data-rank]:not([hidden]) {
+    display: grid;
+    justify-items: center;
+    margin-top: 27px;
+}
+.summitBoard strong {
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(54px, 7cqw, 97px);
+    letter-spacing: -0.06em;
+    line-height: 1.04;
+    color: var(--gold);
+}
+.summitBoard small {
+    margin-bottom: 5px;
+    font-size: 16px;
+}
+.breakaway {
+    background: linear-gradient(165deg, #163d36, #0c2123);
+}
+.oddBars {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    gap: 10px;
+    width: min(760px, 100%);
+    height: clamp(205px, 23cqw, 300px);
+}
+.oddBars > * {
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    gap: 8px;
+    align-items: center;
+    font-size: clamp(14px, 1.8cqw, 23px);
+}
+.oddBars i {
+    background: #84bdad;
+    width: 52%;
+    height: calc((100% - 65px) * var(--v));
+    border-radius: 8px 8px 1px 1px;
+}
+.oddBars span {
+    font-weight: 690;
+}
+.oddBars small {
+    color: #b4d4c6;
+    font-size: clamp(12px, 1.34cqw, 16px);
+}
+.oddBar:hover {
+    background: #fff1;
+}
+.oddBar.tall {
+    color: var(--gold);
+}
+.oddBar.tall i {
+    background: linear-gradient(#ffe69e, #ce8b45);
+}
+.oddMystery b {
+    font-size: clamp(56px, 8cqw, 120px);
+    line-height: 1.1;
+    color: var(--gold);
+}
+.history {
+    background: #122c2f;
+    gap: 11px;
+}
+.history .chapText {
+    text-shadow: 0 2px 6px #10222177;
+}
+.history .roadArt {
+    opacity: 0.42;
+}
+.longRoad {
+    width: 98%;
+    height: clamp(180px, 23cqw, 300px);
+    position: relative;
+    margin: 4px 0 0;
+}
+.longRoad svg {
+    width: 100%;
+    height: 100%;
+    color: #ffe49e;
+    overflow: visible;
+}
+.roadPin {
+    position: absolute;
+    transform: translate(-50%, calc(-100% - 16px));
+    left: var(--px);
+    top: var(--py);
+    padding: 6px 12px;
+    background: #0b2836e6;
+    color: #ffefcf;
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    border: 1px solid #fdecbd42;
+    border-radius: 10px;
+    white-space: nowrap;
+    line-height: 1.18;
+}
+.roadPin:after {
+    content: '';
+    position: absolute;
+    bottom: -24px;
+    width: 13px;
+    height: 13px;
+    background: var(--gold);
+    border: 3px solid #0f292c;
+    border-radius: 50%;
+}
+.roadPin span {
+    color: #d7e4dc;
+    font-size: 14px;
+}
+.roadPin b {
+    font-size: clamp(16px, 2.1cqw, 26px);
+}
+.latestRecord {
+    transform: translate(-50%, 16px);
+    background: #fce2a4;
+    color: #172e32;
+}
+.latestRecord:after {
+    top: -24px;
+}
+.latestRecord span {
+    color: #2c423e;
+}
+.roadNote {
+    margin: 0;
+    color: #e4eee6;
+}
+.lanes {
+    background: linear-gradient(110deg, #14352f, #0e2929);
+    --bike: #8be3c2;
+    --run: #ffb076;
+}
+.laneKey {
+    display: flex;
+    gap: 25px;
+    margin-top: 14px;
+}
+.laneKey button {
+    font-size: 15px;
+}
+.laneKey i {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--bike);
+}
+.laneKey1 i {
+    background: var(--run);
+}
+.laneChart {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    height: clamp(190px, 23cqw, 295px);
+    background: repeating-linear-gradient(0deg, #fff1 0 1px, transparent 1px 25%);
+    margin-bottom: 40px;
+}
+.laneChart p {
+    position: absolute;
+    top: calc(100% + 45px);
+    width: 100%;
+    text-align: center;
+    font-size: 13px;
+    color: #cadcd8;
+}
+.laneChart svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+.laneChart polyline {
+    fill: none;
+    stroke-width: 3;
+    vector-effect: non-scaling-stroke;
+    stroke: var(--bike);
+}
+.laneChart .track1 {
+    stroke: var(--run);
+}
+.laneChart .track0 {
+    transform: translateX(-18px);
+}
+.laneChart .track1 {
+    transform: translateX(18px);
+}
+.lanePoint {
+    position: relative;
+}
+.lanePoint:hover {
+    background: #ffffff10;
+}
+.lanePoint span {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    top: var(--t);
+    background: var(--bike);
+    color: #082522;
+    font-size: 15px;
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    transform: translate(-18px, -50%);
+}
+.lanePoint span:nth-child(2) {
+    background: var(--run);
+    transform: translate(18px, -50%);
+}
+.lanePoint small {
+    position: absolute;
+    bottom: -26px;
+    font-size: 14px;
+}
+.longRoad.many {
+    display: flex;
+    max-height: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    height: auto;
+}
+.longRoad.many svg,
+.longRoad.many:before,
+.longRoad.many .roadPin:after {
+    display: none;
+}
+.longRoad.many .roadPin {
+    position: static;
+    width: auto;
+    margin: 0;
+    transform: none;
+    gap: 8px;
+}
+.versusPick {
+    margin-top: 12px;
+    background: #f1f5f2;
+    padding: 12px 16px;
+    border-radius: 10px;
+}
+.decision {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 3px 12px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+.decision small {
+    grid-column: span 2;
+    color: #56665b;
+}
+.decision:first-child b {
+    color: #076346;
+}
+.decision + .decision {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #d6e0d8;
+}
+@media (min-width: 850px) and (max-height: 820px) {
+    .chScene {
+        padding-block: 3.3%;
+        min-height: clamp(392px, 42cqw, 485px);
+    }
+    .seasonCard {
+        max-height: 235px;
+        aspect-ratio: auto;
+        height: 20cqw;
+    }
+    .routeSheet {
+        max-height: 325px;
+    }
+    .longRoad {
+        max-height: 210px;
+    }
+    .trainer {
+        max-height: 376px;
+    }
+    .chScene .chapText h2 {
+        margin-block: 12px;
+    }
+    .journalPage {
+        gap: 10px;
+    }
+    .journalGrid i {
+        height: 25px;
+    }
+}
+@container (max-width:850px) {
+    .chScene {
+        padding: 30px 4.5%;
+        gap: 24px;
+    }
+    .spread {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+    .spread .paperBook {
+        max-width: 530px;
+    }
+    .spread .chapText > h2 em {
+        display: inline;
+    }
+    .spread .pageHint {
+        margin-top: 8px;
+    }
+    .chScene .chapText h2 {
+        margin-block: 11px;
+    }
+    .chScene .chapText p {
+        font-size: 16px;
+    }
+    .spread .chapText {
+        text-align: center;
+    }
+    .spread .kicker {
+        justify-content: center;
+    }
+    .computer {
+        padding: 13px 10px 11px;
+        border-radius: 21px;
+    }
+    .chWide {
+        gap: 16px;
+    }
+    .lanePoint span {
+        width: 25px;
+        height: 25px;
+        font-size: 13px;
+        transform: translate(-14px, -50%);
+    }
+    .lanePoint span:nth-child(2) {
+        transform: translate(14px, -50%);
+    }
+    .laneChart .track0 {
+        transform: translateX(-14px);
+    }
+    .laneChart .track1 {
+        transform: translateX(14px);
+    }
+    .laneChart {
+        margin: 18px 0 60px;
+    }
+}
+@container (max-width:685px) {
+    .chScene {
+        grid-template-columns: 1fr;
+        padding: 26px 5%;
+        gap: 22px;
+    }
+    .chSplit .chapText {
+        grid-row: 1;
+    }
+    .chSplit .chapText h2 em {
+        display: inline;
+    }
+    .chapText h2 {
+        font-size: clamp(30px, 7.3cqw, 40px);
+    }
+    .chapText .evidence {
+        margin-top: 9px;
+    }
+    .pageHint {
+        margin-top: 8px;
+    }
+    .paperBook {
+        max-width: 530px;
+    }
+    .diary .paperBook {
+        max-width: 290px;
+    }
+    .journalPage {
+        padding: 13px 9px;
+        gap: 8px;
+    }
+    .converge,
+    .handle,
+    .trainer,
+    .summitBoard,
+    .laneChart {
+        max-width: 420px;
+        width: 100%;
+        margin-inline: auto;
+    }
+    .handle {
+        padding: 8px 0;
+    }
+    .converge > svg {
+        height: 49px;
+    }
+    .computer {
+        width: 95%;
+        max-width: 360px;
+    }
+    .trainer {
+        width: 89%;
+        max-height: 285px;
+    }
+    .routeSheet {
+        height: 238px;
+    }
+    .mapCtrl button {
+        font-size: 13px;
+        padding: 4px 9px;
+    }
+    .chWide {
+        text-align: left;
+    }
+    .chWide .kicker {
+        justify-content: flex-start;
+    }
+    .seasonPanels {
+        width: 100%;
+        gap: 6px;
+    }
+    .seasonCard {
+        height: 180px;
+        aspect-ratio: auto;
+        padding: 10px 7px;
+    }
+    .seasonCard b {
+        font-size: clamp(14px, 3.8cqw, 20px);
+    }
+    .seasonCard small,
+    .seasonCard span {
+        font-size: 12px;
+    }
+    .venueRow {
+        margin-top: 14px;
+    }
+    .rankPick button {
+        width: 44px;
+        height: 44px;
+    }
+    .summitBoard {
+        padding: 19px 10px;
+    }
+    .summitBoard [data-rank]:not([hidden]) {
+        margin-top: 14px;
+    }
+    .oddBars {
+        gap: 2px;
+        height: 178px;
+    }
+    .oddBars span {
+        font-size: clamp(12px, 3cqw, 15px);
+    }
+    .oddBars i {
+        width: 68%;
+    }
+    .longRoad {
+        width: 100%;
+        margin: 0;
+        height: auto;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 4px;
+    }
+    .longRoad svg {
+        display: none;
+    }
+    .longRoad:before {
+        content: '';
+        position: absolute;
+        top: 10%;
+        bottom: 10%;
+        left: 10%;
+        width: 2px;
+        background: var(--gold);
+    }
+    .roadPin,
+    .roadPin.latestRecord {
+        position: relative;
+        left: 0;
+        top: 0;
+        transform: none;
+        width: 80%;
+        margin-left: 20%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 15px;
+    }
+    .roadPin:after,
+    .latestRecord:after {
+        top: 50%;
+        left: -12.5%;
+        transform: translate(-50%, -50%);
+    }
+    .roadNote {
+        text-align: center;
+        font-size: 12px;
+    }
+    .laneChart {
+        height: 178px;
+    }
+}
+@container (max-width:475px) {
+    .spread .paperBook {
+        gap: 5px;
+    }
+    .journalGrid {
+        font-size: 12px;
+        gap: 3px 2px;
+    }
+    .journalGrid i {
+        height: 20px;
+    }
+    .spread .journalPage {
+        padding: 10px 4px;
+        gap: 6px;
+    }
+    .spread .pageDate {
+        font-size: 17px;
+        justify-content: center;
+    }
+    .spread .pageDate small {
+        display: none;
+    }
+    .pageFoot {
+        font-size: 12px;
+    }
+    .spread .chapText,
+    .chWide .chapText {
+        text-align: left;
+    }
+    .spread .kicker {
+        justify-content: flex-start;
+    }
+    .lcdRow strong {
+        font-size: 14px;
+    }
+    .lcd {
+        padding: 12px 3%;
+    }
+    .chScene .kicker {
+        font-size: 10px;
+    }
+    .gauges strong {
+        font-size: 18px;
+    }
+    .oddBars {
+        gap: 0;
+    }
+    .oddBars span {
+        font-size: 12px;
+        letter-spacing: -0.04em;
+    }
+    .oddBars small {
+        font-size: 12px;
+    }
+    .seasonCard {
+        height: 165px;
+    }
+    .seasonCard b {
+        font-size: 13px;
+        letter-spacing: -0.05em;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .converge path,
+    .laneChart polyline,
+    .recordTrail {
+        stroke-dasharray: 1;
+        animation: drawRoad 1.15s ease both;
+    }
+    .gauges > div,
+    .roadPin,
+    .journalGrid .written,
+    .seal,
+    .summitBoard [data-rank],
+    .seasonCard {
+        animation: appearMark 0.42s var(--wait, 0s) ease both;
+    }
+    .seal {
+        --wait: 0.8s;
+    }
+    .oddBars i,
+    .compareKm i:after {
+        transform-origin: bottom;
+        animation: riseMark 0.55s ease both;
+    }
+    .compareKm i:after {
+        transform-origin: left;
+        animation-name: stretchMark;
+    }
+    .seasonCard:nth-child(2) {
+        --wait: 0.1s;
+    }
+    .seasonCard:nth-child(3) {
+        --wait: 0.2s;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .chScene * {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+@keyframes riseMark {
+    from {
+        transform: scaleY(0);
+    }
+}
+@keyframes stretchMark {
+    from {
+        transform: scaleX(0);
+    }
+}
+@keyframes appearMark {
+    from {
+        opacity: 0;
+    }
+}
+
+.journal.chScene {
+    background: linear-gradient(115deg, #112f3e, #164851);
+    gap: 30px;
+}
+.journal .chapText h2 {
+    font-size: clamp(54px, 9cqw, 124px);
+    letter-spacing: -0.07em;
+}
+.journal .chapText p {
+    max-width: 48ch;
+}
+.tieMonths {
+    display: flex;
+    align-items: center;
+    width: min(530px, 100%);
+    justify-content: center;
+}
+.tieMonth {
+    width: 50%;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    padding-block: 6px;
+    border-radius: 0;
+    font-size: clamp(18px, 2.4cqw, 33px);
+}
+.tieMonth:hover {
+    background: #fff1;
+}
+.tieMonth small {
+    font-size: clamp(14px, 1.56cqw, 18px);
+    font-weight: 500;
+}
+.tieMonth i {
+    font-size: clamp(10px, 1.25cqw, 16px);
+    color: var(--gold);
+    font-style: normal;
+    line-height: 2;
+}
+.tieMonth + .tieMonth {
+    border-left: 1px solid #fff4;
+}
+@container (max-width:475px) {
+    .lanePoint span {
+        width: 22px;
+        height: 22px;
+        font-size: 12px;
+        transform: translate(-12px, -50%);
+    }
+    .lanePoint span:nth-child(2) {
+        transform: translate(12px, -50%);
+    }
+    .laneChart .track0 {
+        transform: translateX(-12px);
+    }
+    .laneChart .track1 {
+        transform: translateX(12px);
+    }
+    .journal .chapText h2 {
+        font-size: clamp(38px, 12.2cqw, 54px);
+    }
+}
+
+.laneChart.extended {
+    max-width: none;
+    width: 100%;
+}
+.laneChart.extended .lanePoint span {
+    transform: translate(-50%, -110%);
+    left: 50%;
+}
+.laneChart.extended .lanePoint span:nth-child(2) {
+    transform: translate(-50%, 10%);
+}
+.laneChart.extended .track0,
+.laneChart.extended .track1 {
+    transform: none;
+}
+.laneChart.extended .lanePoint small {
+    bottom: -34px;
+}
+.laneChart.extended p {
+    top: calc(100% + 50px);
+}
+}

@@ -1,0 +1,66 @@
+<dialog class="wide" id="activitiesDialog" @ref="_dialog" aria-labelledby="activityHeading">
+    <div class="modalTop">
+        <h2 id="activityHeading">@_title</h2>
+        <button class="iconBtn" data-do="close" aria-label="Close dialog" autofocus><PaceIcon Name="close" Size="22" /></button>
+    </div>
+    <div class="modalBody">
+        <p>@Count(_rows.Length, "activity") · @Distance(_rows.Sum(a => a.Metres)) · @Duration(_rows.Sum(a => a.Seconds)) moving · @Metres(_rows.Sum(a => a.Up)) ascent</p>
+        <div class="entries">
+            @foreach (var a in _rows.Take(_limit))
+            {
+                <a class="entry" href="/activities/@a.Id">
+                    <i class="@a.Sport.ToString().ToLowerInvariant()"><PaceIcon Name="@a.Sport.ToString()" Size="21" /></i>
+                    <div><b>@a.Sport@(a.Sport == SportKind.Cycling ? a.IsIndoor ? " · Indoor" : " · Outdoor" : "")</b>
+                        <small>@Date(a) · @a.Start.ToString("HH:mm", English) · @a.Start.Year</small></div>
+                    <strong>@Distance(a.Metres)</strong>
+                    <span>@Duration(a.Seconds)<small>@Metres(a.Up) ascent</small></span>
+                </a>
+            }
+        </div>
+        @if (_rows.Length > _limit)
+        {
+            <button type="button" class="evidence" @onclick="() => _limit += PageSize">Show more activities</button>
+        }
+    </div>
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public RecapView View { get; set; } = default!;
+    private const int PageSize = 100;
+    private int _limit;
+    private string? _title;
+    public IJSObjectReference? PlayerModule { get; set; }
+    private RecapActivity[] _rows = [];
+    private bool _opening;
+    private ElementReference _dialog;
+
+    [JSInvokable]
+    public async Task OpenAsync(string title, int[]? indexes, IJSStreamReference? selection)
+    {
+        if (selection != null)
+        {
+            await using var reference = selection;
+            await using var stream = await selection.OpenReadStreamAsync(12L * View.Evidence.Length + 2);
+            indexes = await System.Text.Json.JsonSerializer.DeserializeAsync<int[]>(stream);
+            if (indexes == null) return;
+        }
+        if (indexes != null && (indexes.Length > View.Evidence.Length || indexes.Any(i => i < 0 || i >= View.Evidence.Length))) return;
+        _title = title;
+        _limit = PageSize;
+        _rows = indexes?.Select(i => View.Evidence[i]).ToArray() ?? View.Archive.Activities;
+        _opening = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_opening) return;
+        _opening = false;
+        try
+        {
+            if (PlayerModule != null) await PlayerModule.InvokeVoidAsync("openDialog", _dialog);
+        }
+        catch (JSDisconnectedException) { }
+        catch (ObjectDisposedException) { }
+    }
+}

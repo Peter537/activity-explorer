@@ -1,0 +1,72 @@
+@{
+    var plan = View.Plan;
+    var scenes = View.Presentation.Scenes;
+    var dated = scenes.Count(s => s.Stop.Kind != "daylight");
+    var other = plan.Alternatives.Except(plan.Bonus.Select(s => s.Kind)).ToArray();
+}
+<dialog id="choices" aria-labelledby="selectionHeading">
+    <div class="modalTop"><h2 id="selectionHeading">Story selection</h2>
+        <button class="iconBtn" data-do="close" aria-label="Close dialog" autofocus><PaceIcon Name="close" Size="22" /></button>
+    </div>
+    <div class="modalBody">
+        <p>Trail chose @dated of @Count(plan.CandidateCount, "dated candidate")@(dated < scenes.Length ? " and added Daylight" : ""). It favours unusual patterns, varied layouts and different activities. When the evidence overlaps, one story can cover both.</p>
+        <div class="picked">
+            @for (var i = 0; i < scenes.Length; i++)
+            {
+                var scene = scenes[i];
+                var s = scene.Stop;
+                var history = s.HasRecord || s.ArchiveFirst || s.Kind == "history";
+                <button data-go="@i"><small>@((i + 1).ToString("00", English))</small>
+                    <span>@View.Label(s, scene.Treatment)@(history ? " · History" : "")</span>
+                    <b>@(s.Kind == "daylight" ? "All year" : When(s))</b><PaceIcon Name="right" Size="14" />
+                </button>
+            }
+        </div>
+        <h3>@View.Presentation.Shape</h3><p>@string.Join(" · ", View.Presentation.Chapters)</p>
+        @if (plan.PreviousYear.HasValue)
+        {
+            <h3>Looking back to @plan.PreviousYear</h3>
+            <p>In close calls, Trail considers the previous shortlist and how often a topic appeared across the archive.
+                @(plan.Introduced.Length + plan.Replaced.Length > 0 ? "Looking back changed the initial shortlist." : "The same stories made the initial shortlist with or without that comparison.")</p>
+            @if (plan.Introduced.Length > 0) { <p>Added · @Titles(plan.Introduced)</p> }
+            @if (plan.Replaced.Length > 0) { <p>Left out · @Titles(plan.Replaced)</p> }
+        }
+        @if (plan.Choices.Length > 0)
+        {
+            <h3>Choosing between stories</h3>
+            <p>These comparisons refine the initial shortlist. The winner of each round appears first. A topic costs 7 points per earlier Trail and 5 more if it appeared last time, up to 24. A related stop already in the selection costs another 7. A tie keeps the original story.</p>
+            @foreach (var group in plan.Choices)
+            {
+                <div class="versusPick">
+                    @foreach (var item in group)
+                    {
+                        <div class="decision"><b>@Title(item.Kind)</b>
+                            <span>@item.Base@(item.Penalty > 0 ? $" − {item.Penalty}" : "")@(item.Overlap > 0 ? $" − {item.Overlap}" : "") = @item.Score</span>
+                            <small>@(item.EarlierYears > 0 ? $"Topic appeared in {Count(item.EarlierYears, "earlier Trail")}" : "New topic in this archive")@(item.Overlap > 0 ? " · also in this comparison" : "")</small>
+                        </div>
+                    }
+                </div>
+            }
+        }
+        @foreach (var group in plan.Bonus.Select((s, i) => (Stop: s, Index: i)).GroupBy(x => RecapPlanner.IsCyclingStory(x.Stop)))
+        {
+            <h3>Try another @(group.Key ? "cycling" : "multisport") story</h3>
+            <div class="picked">
+                @foreach (var (s, index) in group)
+                {
+                    <button data-extra="@index"><PaceIcon Name="@(group.Key ? "Cycling" : "layers")" />
+                        <span>@View.Label(s)</span><b>@When(s)</b><PaceIcon Name="right" Size="14" /></button>
+                }
+            </div>
+        }
+        @if (other.Length > 0) { <h3>Also considered</h3><p>@Titles(other)</p> }
+    </div>
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public RecapView View { get; set; } = default!;
+    private string When(RecapStop s) => Date(View.Archive.Activities[s.AnchorIndex ?? s.Indexes[^1]]);
+    private string Title(string kind) => kind == "trace" && View.Plan.Stops.Concat(View.Plan.Bonus).FirstOrDefault(s => s.Kind == kind) is { } stop
+        ? View.Label(stop) : View.Name(kind);
+    private string Titles(string[] kinds) => string.Join(" · ", kinds.Select(Title));
+}

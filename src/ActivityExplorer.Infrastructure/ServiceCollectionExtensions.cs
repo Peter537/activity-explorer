@@ -47,6 +47,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IStatisticsService, StatisticsService>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IBadgeService, BadgeService>();
+        services.AddSingleton<IRecapService, RecapService>();
         services.AddSingleton<IGoalService, GoalService>();
         services.AddHostedService<StatisticsRepairWorker>();
         services.AddSingleton<IMapFeatureService, MapFeatureService>();

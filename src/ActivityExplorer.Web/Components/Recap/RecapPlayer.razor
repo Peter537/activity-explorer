@@ -1,0 +1,66 @@
+@implements IDisposable
+
+<div class="trail-ui" @ref="_host">
+    <div id="content">
+        <button class="summaryLink" data-do="finish" hidden>View summary <PaceIcon Name="right" Size="16" /></button>
+        <section class="frame" id="cover" hidden>
+            <article class="scene intro reveal">
+                <div class="coverArt"></div>
+                <div class="story">
+                    <div class="trailmark"><PaceIcon Name="mountain" Size="25" /> Trail <i></i> @View.Archive.Year</div>
+                    <h2 tabindex="-1">@Title[0]<br /><em>@Title[1]</em></h2>
+                    <div class="launch">
+                        <button class="begin" data-do="next">Start your Trail <PaceIcon Name="next" Size="20" /></button>
+                        <button class="resume" data-do="resume" hidden></button>
+                        <span>@View.Presentation.Scenes.Length stops</span>
+                    </div>
+                </div>
+                <div class="stamp"><PaceIcon Name="flag" Size="17" /> @Date(View.Archive.Activities[0]) – @Date(View.Archive.Activities[^1])</div>
+            </article>
+        </section>
+        <section class="frame" id="playback" hidden>
+            <div id="stage"></div>
+            <footer id="controls">
+                <button class="back" data-do="back"><PaceIcon Name="left" /><span>Back</span></button>
+                <div class="progress"><span></span></div>
+                <button class="primary forward" data-do="next"><span></span><PaceIcon Name="next" /></button>
+            </footer>
+            <footer id="bonusControls" hidden>
+                <button class="back" data-do="return"><PaceIcon Name="left" />Story selection</button>
+                <button class="primary" data-do="summary">View summary</button>
+            </footer>
+        </section>
+        <RecapSummary View="View" />
+    </div>
+    <div id="status" role="status" class="sr"></div>
+    <RecapHelp />
+    <RecapStorySelection View="View" />
+    <RecapActivityDialog @ref="_activityDialog" View="View" />
+    <dialog id="modal" aria-labelledby="modalHeading">
+        <div class="modalTop"><h2 id="modalHeading">Your @View.Archive.Year poster</h2><button class="iconBtn" data-do="close" aria-label="Close dialog" autofocus><PaceIcon Name="close" Size="22" /></button></div>
+        <div class="modalBody">
+            <div class="postOpts"><label><input id="showStats" type="checkbox" checked /> Include totals and highlight</label>
+                <small>The year, title and illustration stay on the poster. No profile name or GPS track is included.</small></div>
+            <div id="printOut" aria-live="polite"></div>
+        </div>
+    </dialog>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RecapView View { get; set; } = default!;
+    private string[] Title => View.Presentation.Theme.Title.Split('|');
+    private ElementReference _host;
+    private RecapActivityDialog _activityDialog = default!;
+    private DotNetObjectReference<RecapActivityDialog>? _dialog;
+
+    public ValueTask MountAsync(IJSObjectReference module, ElementReference shelf, ElementReference picker, CancellationToken token)
+    {
+        _activityDialog.PlayerModule = module;
+        _dialog ??= DotNetObjectReference.Create(_activityDialog);
+        return module.InvokeVoidAsync("mount", token, _host, View.Payload, shelf, picker, _dialog);
+    }
+
+    public ValueTask HelpAsync(IJSObjectReference module) => module.InvokeVoidAsync("showHelp", _host);
+
+    public void Dispose() => _dialog?.Dispose();
+}

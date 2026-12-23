@@ -1,0 +1,22 @@
+@if (Covers.Any(c => c.Year != Year))
+{
+    <section id="archive" aria-label="Other years">
+        <h2>Other years</h2>
+        <div class="shelf">
+            @foreach (var cover in Covers.Where(c => c.Year != Year))
+            {
+                var title = RecapEditionPlanner.Cover(cover).Title.Split('|');
+                <button @key="cover" type="button" data-year="@cover.Year" @onclick="() => Selected.InvokeAsync(cover.Year)">
+                    <span class="coverArt"></span>
+                    <strong>@cover.Year</strong><b>@title[0]<br />@title[1]</b>
+                </button>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public RecapCover[] Covers { get; set; } = [];
+    [Parameter] public int Year { get; set; }
+    [Parameter] public EventCallback<int> Selected { get; set; }
+}

@@ -1,0 +1,42 @@
+@{
+    var total = _byCount ? Plan.All.Count : Plan.All.Metres;
+    var ordered = Plan.Sports.Select((s, i) => (Totals: s, Index: i, Sport: (SportKind)(i + 1)))
+        .Where(x => x.Totals.Count > 0)
+        .OrderByDescending(x => _byCount ? x.Totals.Count : x.Totals.Metres)
+        .ThenByDescending(x => _byCount ? x.Totals.Metres : x.Totals.Count)
+        .ThenBy(x => x.Sport.ToString(), StringComparer.Ordinal);
+}
+<div id="sportBreakdown" class="@(_byCount ? "counts" : "distances")">
+    <div class="sportHead">
+        <span>Sport</span>
+        @foreach (var field in new[] { "Count", "Distance" })
+        {
+            var count = field == "Count";
+            var selected = count == _byCount;
+            <button data-sort="@(count ? "count" : "metres")" aria-pressed="@(selected ? "true" : "false")"
+                    title="Sort by @field.ToLowerInvariant(), highest first" @onclick="() => _byCount = count">
+                @field @if (selected) { <span aria-hidden="true">↓</span> }
+            </button>
+        }
+    </div>
+    @foreach (var (s, i, sport) in ordered)
+    {
+        var count = Share(s.Count, Plan.All.Count);
+        var distance = Share(s.Metres, Plan.All.Metres);
+        var caption = Plan.All.Metres > 0 ? $"{distance} of distance" : "no distance recorded";
+        var label = $"{sport}, {Count(s.Count, "activity")}, {count} of activities, {Distance(s.Metres)}, {caption}";
+        var shares = FormattableString.Invariant($"--count-share:{100d * s.Count / Plan.All.Count}%;--distance-share:{(Plan.All.Metres > 0 ? 100 * s.Metres / Plan.All.Metres : 0)}%");
+        <button @key="sport" class="sportLine @sport.ToString().ToLowerInvariant()" data-sport="@i" aria-label="@label" data-style="@shares">
+            <i></i><span class="sportName">@sport@if (total > 0) { <span class="shareTrack"></span> }</span>
+            <span class="amount @(_byCount ? "selected" : "")">@Number(s.Count)<small>@count</small></span>
+            <span class="amount @(!_byCount ? "selected" : "")">@Distance(s.Metres)<small>@distance</small></span>
+            <PaceIcon Name="right" Size="16" />
+        </button>
+    }
+    <small class="scale shareNote" aria-live="polite">@(total == 0 ? "No distance recorded." : $"Bars show share of {(_byCount ? "activities" : "distance")}.")</small>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RecapPlan Plan { get; set; } = default!;
+    private bool _byCount = true;
+}

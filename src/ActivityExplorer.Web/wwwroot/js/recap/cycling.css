@@ -1,0 +1,555 @@
+@scope (.trail-ui) {
+.rideScene {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+    gap: 4%;
+    color: white;
+    background: #0a2335;
+    min-height: clamp(425px, 47cqw, 590px);
+    padding: 4.7% 5.2%;
+    --ice: #a6f1d7;
+    --fog: #d0dfdf;
+    --line-art: #d4fcf326;
+}
+.rideScene:before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(98deg, #081e2f52, transparent);
+}
+.rideScene .scenery {
+    z-index: -2;
+}
+.rideScene .story {
+    width: auto;
+    min-width: 0;
+}
+.rideScene .story h2 {
+    font-size: clamp(34px, 5.25cqw, 72px);
+    line-height: 1.04;
+}
+.rideScene .story p {
+    font-size: clamp(16px, 1.74cqw, 22px);
+}
+.ride-terrain .story h2 {
+    font-size: clamp(31px, 4.35cqw, 61px);
+}
+.rideVisual {
+    min-width: 0;
+    width: 100%;
+    max-width: 560px;
+    justify-self: center;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(150deg, #102d3ae8, #071a29f5);
+    box-shadow: 0 12px 40px #03222a33;
+    border: 1px solid #c9ede744;
+    border-radius: 20px;
+    padding: clamp(15px, 2.4cqw, 30px);
+    font-size: clamp(14px, 1.42cqw, 17px);
+    backdrop-filter: blur(14px);
+}
+.rideCap,
+.rideHint,
+.binAxis {
+    color: var(--fog);
+    font-size: clamp(12px, 1.18cqw, 14px);
+    line-height: 1.5;
+}
+.rideCap,
+.binAxis {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+.rideCap span:first-child {
+    color: white;
+    font-weight: 650;
+}
+.rideCap span:nth-child(2) {
+    text-align: right;
+}
+.rideHint {
+    display: block;
+    text-align: center;
+    margin-top: 16px;
+    text-wrap: pretty;
+}
+.rideVisual button:hover {
+    background: #e2fff511;
+}
+.rideVisual button:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+.rideVisual button:active {
+    transform: translateY(1px);
+}
+.rideVisual svg {
+    display: block;
+}
+.rideVisual button {
+    font-weight: 550;
+}
+.raceLane,
+.photoGap {
+    display: grid;
+    grid-template-columns: 1fr 1.28fr 1fr;
+    gap: 4px;
+    width: 100%;
+    align-items: center;
+    text-align: right;
+}
+.raceLane {
+    --racer: var(--gold);
+    padding-block: 8px 10px;
+}
+.raceLane + .raceLane {
+    --racer: var(--ice);
+}
+.raceLane strong,
+.photoGap span {
+    text-align: left;
+    color: var(--racer);
+}
+.raceLine {
+    position: relative;
+    grid-column: 1/-1;
+    color: var(--racer);
+    height: 60px;
+    border-bottom: 1px solid #ffffff50;
+    margin: 0 4px 8px;
+    background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #ffffff33 calc(10% - 1px) 10%) left
+        bottom/100% 5px no-repeat;
+}
+.raceLine:after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    right: 13px;
+    border-bottom: 2px solid currentColor;
+    transform-origin: left;
+    animation: stretchLine 2.4s ease-in-out both;
+}
+.raceLine:before {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    height: 40px;
+    width: 10px;
+    background: repeating-conic-gradient(#ffffffcf 0 25%, #142c3d 25% 50%) 0 0/10px 10px;
+}
+.raceLine svg {
+    position: absolute;
+    bottom: -1px;
+    left: calc(100% - 60px);
+    animation: dashRider 2.4s ease-in-out both;
+}
+.photoGap {
+    border-top: 1px solid var(--line-art);
+    margin-top: 12px;
+    padding-top: 16px;
+    color: var(--gold);
+}
+.raceResult {
+    animation: gapReveal 0.5s ease 2.35s both;
+}
+@keyframes gapReveal {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes dashRider {
+    from {
+        left: 0;
+    }
+}
+@keyframes stretchLine {
+    from {
+        transform: scaleX(0);
+    }
+}
+.watches,
+.gradePair,
+.switchArt {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 20px;
+}
+.watch,
+.gradeDiagram,
+.switchArt button {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 8px;
+    color: var(--gold);
+    padding-block: 6px;
+}
+.watch + .watch,
+.gradeDiagram + .gradeDiagram {
+    color: var(--ice);
+}
+.watch svg {
+    width: 80%;
+    max-width: 154px;
+    margin-bottom: 8px;
+}
+.watch span,
+.gradeDiagram span,
+.watch small,
+.gradeDiagram > small {
+    font-size: clamp(12px, 1.25cqw, 15px);
+    color: var(--fog);
+    line-height: 1.5;
+}
+.watch small {
+    max-width: 16ch;
+    text-wrap: balance;
+    color: #c5d8d9;
+}
+.watch b,
+.gradeDiagram b {
+    font-size: clamp(16px, 2.06cqw, 26px);
+    letter-spacing: -0.03em;
+}
+.watchHand {
+    transform: rotate(var(--angle));
+    animation: turnDial 1.65s cubic-bezier(0.27, 0.8, 0.42, 1) both;
+}
+@keyframes turnDial {
+    from {
+        transform: rotate(-60deg);
+    }
+}
+.gradeDiagram svg {
+    width: 93%;
+    margin-bottom: 4px;
+    transform-origin: 50% 91%;
+    animation: growBars 0.95s ease both;
+}
+.gradeDiagram b small {
+    font-size: 0.64em;
+}
+.gradeDiagram strong {
+    font-size: clamp(16px, 2cqw, 24px);
+}
+.heat {
+    display: grid;
+    grid-template-columns: 44px repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 16px;
+    text-align: center;
+    align-items: center;
+}
+.heat small {
+    font-size: 12px;
+    color: var(--fog);
+}
+.heat small.hot {
+    color: var(--gold);
+    font-weight: bold;
+}
+.heat button,
+.heat i {
+    min-height: 0;
+    height: clamp(26px, 2.6cqw, 32px);
+    border-radius: 5px;
+    background: #d3fcfb0c;
+}
+.heat button b {
+    display: grid;
+    place-items: center;
+    block-size: 100%;
+    inline-size: 100%;
+    color: #0a2531;
+    font-size: 13px;
+    background: rgb(161 245 219 / calc(0.39 + 0.55 * var(--level)));
+    border-radius: inherit;
+}
+.heat .hot b {
+    background: var(--gold);
+}
+.heat button:hover b {
+    background: #fff;
+}
+.ride-matrix .rideVisual {
+    padding: clamp(12px, 1.75cqw, 24px);
+}
+.ride-trace .rideVisual {
+    padding-bottom: 16px;
+}
+.gpsArt {
+    margin: 12px auto;
+    width: 100%;
+    max-height: clamp(230px, 26cqw, 342px);
+}
+.roadLine {
+    stroke: var(--gold);
+    stroke-width: 6;
+    stroke-dasharray: 1;
+    animation: drawRoad 2.25s ease both;
+}
+.road1 {
+    stroke: var(--ice);
+    stroke-width: 2.6;
+    animation-delay: 0.9s;
+}
+@keyframes drawRoad {
+    from {
+        stroke-dashoffset: 1;
+    }
+}
+.roadKey {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    flex-wrap: wrap;
+    gap: 0 8px;
+}
+.roadKey button {
+    font-size: clamp(12px, 1.22cqw, 15px);
+    min-height: 34px;
+    gap: 5px;
+    color: var(--gold);
+}
+.roadKey button + button {
+    color: var(--ice);
+}
+.roadKey i,
+.modeRows i {
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.roadControls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 3px;
+}
+.roadControls button {
+    padding: 4px 8px;
+    min-height: 36px;
+    border: 1px solid transparent;
+}
+.roadControls button:first-child {
+    color: white;
+}
+.roadControls button:nth-child(2) {
+    color: var(--gold);
+}
+.roadControls button[aria-pressed='true'] {
+    border-color: #e0fff447;
+    background: #e6fff219;
+}
+.roadLine {
+    transition: opacity 0.2s;
+}
+.ride-trace .rideHint {
+    margin-top: 4px;
+}
+.rideBins {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: clamp(2px, 0.4cqw, 6px);
+    height: clamp(170px, 20cqw, 225px);
+    margin-top: 30px;
+    border-bottom: 1px solid #b1dbd74d;
+    background: repeating-linear-gradient(0deg, transparent 0 calc(25% - 1px), #b1dbd716 calc(25% - 1px) 25%);
+}
+.rideBins .bin {
+    align-items: flex-end;
+    border-radius: 3px;
+}
+.bin span {
+    position: relative;
+    width: 100%;
+    height: var(--h);
+    background: var(--ice);
+    border-radius: 5px 5px 0 0;
+    transform-origin: bottom;
+    animation: growBars 0.85s ease both;
+}
+.bin b {
+    position: absolute;
+    left: 50%;
+    top: -21px;
+    transform: translateX(-50%);
+    font-size: 13px;
+}
+.featureBin span {
+    background: var(--gold);
+}
+.featureBin b,
+.binAxis strong {
+    color: var(--gold);
+}
+.bin:hover span {
+    background: white;
+}
+.binAxis {
+    margin: 7px 0;
+}
+@keyframes growBars {
+    from {
+        transform: scaleY(0);
+    }
+}
+.switchArt {
+    margin: 0 0 20px;
+    gap: 6px;
+}
+.switchArt button {
+    padding: 0 0 6px;
+    overflow: hidden;
+}
+.switchArt svg {
+    width: 100%;
+    border-radius: 10px;
+}
+.modeStrip {
+    height: 13px;
+    display: flex;
+    overflow: hidden;
+    border-radius: 3px;
+    gap: 2px;
+    transform-origin: left;
+    animation: stretchLine 1s ease both;
+    margin: 10px 0 15px;
+}
+.modeStrip i {
+    min-width: 3px;
+    background: currentColor;
+}
+.in {
+    color: var(--ice);
+}
+.out {
+    color: var(--gold);
+}
+.modeRows button {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    text-align: left;
+    gap: 9px;
+    min-height: 36px;
+    font-size: clamp(13px, 1.35cqw, 16px);
+}
+.modeRows button span {
+    color: white;
+}
+.modeRows button + button {
+    border-top: 1px solid var(--line-art);
+    border-radius: 0;
+}
+@container (max-width:735px) {
+    .rideScene {
+        overflow: hidden;
+        grid-template-columns: 1fr;
+        gap: 22px;
+        padding: 26px 5.5%;
+    }
+    .rideScene .scenery {
+        inset: auto 0 0 auto;
+        height: auto;
+        width: max(100%, 980px);
+        mask-image: linear-gradient(transparent, black 44%);
+    }
+    .rideScene:before {
+        background: linear-gradient(#0b2032b8 0%, #0b2032bf 40%, transparent 85%);
+    }
+    .rideScene .story {
+        max-width: none;
+    }
+    .rideScene .story h2 {
+        font-size: clamp(34px, 7cqw, 46px);
+        margin: 14px 0;
+    }
+    .rideScene .story h2 br {
+        display: none;
+    }
+    .rideScene .story p {
+        max-width: 54ch;
+    }
+    .rideScene .evidence {
+        margin-top: 9px;
+    }
+    .rideVisual {
+        max-width: 480px;
+    }
+    .heat button,
+    .heat i {
+        height: 29px;
+    }
+}
+@container (max-width:390px) {
+    .rideScene {
+        padding: 22px 4%;
+        gap: 16px;
+    }
+    .rideScene .story {
+        padding-inline: 3px;
+    }
+    .rideScene .story h2 {
+        font-size: 32px;
+    }
+    .rideVisual {
+        font-size: 13px;
+        padding: 14px 11px;
+    }
+    .heat {
+        gap: 3px;
+        grid-template-columns: 38px repeat(7, minmax(0, 1fr));
+    }
+    .ride-matrix .rideVisual {
+        padding: 13px 10px;
+    }
+    .rideCap,
+    .rideHint,
+    .heat small {
+        font-size: 11.5px;
+    }
+    .raceLane,
+    .photoGap {
+        grid-template-columns: 0.75fr 1.3fr 1fr;
+    }
+    .modeRows button {
+        gap: 6px;
+        font-size: 12px;
+    }
+    .roadKey {
+        gap: 0 6px;
+    }
+    .roadKey button {
+        font-size: 12px;
+    }
+    .roadControls button {
+        padding: 4px;
+        font-size: 11.5px;
+    }
+    .roadKey button .icon {
+        display: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .rideScene *,
+    .rideScene *:after,
+    .rideScene *:before {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+}

@@ -1,0 +1,589 @@
+@scope (.trail-ui) {
+/* Multisport charts share the Trail landscapes, light typography and evidence drawer. */
+.mx {
+    --pale: #d3e6ee;
+    --hair: #98bbc43b;
+    --paper: #f6f7ed;
+}
+.mxOnward {
+    background: #d7f0e2;
+    color: #0e352b;
+    padding: 6px 13px;
+    margin-top: 12px;
+    font-size: 14px;
+}
+.mxOnward:hover {
+    background: #fff;
+}
+.mx .story h2 {
+    font-size: clamp(34px, 4.7cqw, 65px);
+    text-wrap: balance;
+}
+.mx .story p {
+    line-height: 1.55;
+    text-wrap: pretty;
+}
+.mx .rideVisual {
+    background: linear-gradient(150deg, #123646ee, #091e31f7);
+    box-shadow: 0 12px 48px #05182438;
+}
+.mx .rideCap {
+    margin-bottom: 10px;
+}
+.mx .rideHint {
+    margin-top: 13px;
+    font-size: clamp(12px, 1.22cqw, 14px);
+}
+.mx .rideVisual button:hover {
+    background: #d6f8ff13;
+}
+.mx [data-message] {
+    display: none;
+    color: var(--pale);
+    font-size: 0.92em;
+    line-height: 1.45;
+}
+.mx[data-view='full'] [data-message='full'],
+.mx[data-view='solo'] [data-message='solo'],
+.mx[data-view='count'] [data-message='count'],
+.mx[data-view='time'] [data-message='time'],
+.mx[data-view='year'] [data-message='year'],
+.mx[data-view='follow'] [data-message='follow'] {
+    display: block;
+}
+.mxToggle {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: #051a2ca1;
+    margin-bottom: 16px;
+}
+.mxToggle button {
+    flex: 1;
+    padding: 5px 3px;
+    line-height: 1.3;
+    min-height: 36px;
+    font-size: 0.94em;
+    color: var(--pale);
+}
+.mx .mxToggle button[aria-pressed='true'] {
+    background: #c3efdc;
+    color: #0c3341;
+}
+.mxSymbol,
+.mxLink strong,
+.mxEnds span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.mxLink,
+.mxWalkRow,
+.mxTime,
+.mxSlot,
+.mxKey {
+    border-top: 1px solid var(--hair);
+    border-radius: 0;
+    text-align: left;
+    justify-content: start;
+    padding: 5px 1px;
+    width: 100%;
+}
+.mxLink {
+    justify-content: space-between;
+    font-size: 1em;
+}
+.mxLink strong {
+    color: white;
+}
+.mxDots,
+.mxArcs,
+.mxBridge,
+.mxLake {
+    display: block;
+    width: 100%;
+    margin: 7px 0 11px;
+}
+.mxDots text {
+    font-size: 12px;
+    fill: var(--pale);
+}
+.mxDot,
+.mxCord {
+    animation: mxPop 0.45s var(--wait) both;
+}
+@keyframes mxPop {
+    0% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+.mxGrid {
+    max-height: 345px;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    margin-bottom: 14px;
+}
+.mxGrid small {
+    text-align: center;
+    color: var(--pale);
+    margin-bottom: 2px;
+}
+.mxDay {
+    border-radius: 6px;
+    min-height: 32px;
+    position: relative;
+    overflow: hidden;
+    gap: 0;
+    isolation: isolate;
+    background: #8ebfc525;
+    line-height: 1;
+}
+.mxDay:first-of-type {
+    grid-column: var(--start);
+}
+.mxDay b {
+    position: absolute;
+    color: #0e2230;
+    font-size: 0.9em;
+}
+.mxDay .piece {
+    height: 100%;
+    background: var(--tone);
+    flex: 1;
+    animation: mxFill 0.4s var(--wait) backwards;
+}
+@keyframes mxFill {
+    from {
+        translate: 0 100%;
+    }
+}
+.mx .mxDay:hover {
+    outline: 2px solid white;
+    outline-offset: 0;
+}
+.mx[data-view='solo'] .mxDay .piece:not(.p0) {
+    display: none;
+}
+.mx[data-view='solo'] .mxDay:not(:has(.p0)) b {
+    color: #b0c1ce;
+}
+.mxKeys {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 12px;
+    margin-top: 8px;
+}
+.mxKey {
+    font-size: 0.86em;
+    gap: 5px;
+}
+.mxKey b {
+    margin-left: auto;
+}
+.mxRanks {
+    display: grid;
+    margin-bottom: 12px;
+}
+.mxRank {
+    position: relative;
+    display: block;
+    border-radius: 4px;
+    font-weight: 600;
+}
+.mxRankInner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    padding: 11px 2px 23px;
+}
+.mxRankInner b {
+    margin-left: auto;
+}
+.mxRankInner i {
+    pointer-events: none;
+    background: var(--tone);
+    border-radius: 4px;
+    position: absolute;
+    bottom: 7px;
+    left: 0;
+    height: 9px;
+    width: var(--span);
+    transition: width 0.75s;
+}
+
+.mx[data-view='count'] .mxRankInner i {
+    width: var(--count);
+}
+.mx[data-view='time'] .mxByCount,
+.mx[data-view='count'] .mxByTime {
+    display: none;
+}
+.mx .rideVisual .mxRank:hover {
+    background: none;
+}
+.mxRank:hover .mxRankInner,
+.mxRank:focus-visible .mxRankInner {
+    background: #d6f8ff13;
+}
+.mxRank:focus-visible {
+    outline: none;
+}
+.mxRank:focus-visible .mxRankInner {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+@starting-style {
+    .mx[data-view='time'] .mxRankInner i {
+        width: var(--count);
+    }
+}
+.mxDial {
+    width: min(86%, 265px);
+    display: block;
+    margin: 0 auto 10px;
+}
+.mxSweep {
+    animation: mxSweep 1.65s ease-in-out;
+}
+.mxHand {
+    transform: rotate(var(--to));
+    animation: mxTurn 1.65s ease-in-out;
+}
+@keyframes mxTurn {
+    from {
+        transform: rotate(var(--from));
+    }
+}
+@keyframes mxSweep {
+    from {
+        stroke-dasharray: 0 1;
+    }
+}
+.mxWindow,
+.mxEnds {
+    display: flex;
+    max-height: 220px;
+    overflow: auto;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+}
+.mxWindow > div {
+    flex: 1 0 110px;
+    min-width: 0;
+    font-size: 0.94em;
+}
+.mxWindow > div > b {
+    display: block;
+    margin-bottom: 5px;
+    color: #c3e2e8;
+}
+.mxSlot {
+    font-size: 1em;
+    gap: 6px;
+    min-height: 35px;
+}
+.mxSlot span {
+    color: var(--pale);
+    font-weight: 400;
+}
+.mxArcs {
+    max-height: 287px;
+}
+.mxEnds {
+    margin-top: 14px;
+}
+.mxLake {
+    margin-top: 0;
+    border-radius: 4px;
+}
+.mxBoat {
+    animation: mxDrift 2s both ease-out;
+}
+@keyframes mxDrift {
+    from {
+        transform: translate(-68px, 1px);
+    }
+}
+.mxWater {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 12px;
+    margin: 6px 0 10px;
+}
+.mxWater svg {
+    width: 100%;
+    height: auto;
+    align-self: stretch;
+}
+.mxWater > div {
+    display: grid;
+    grid-template-rows: repeat(var(--bars), 1fr);
+    padding: 2% 0 7%;
+    text-align: right;
+    font-size: 0.89em;
+}
+.mxWater > div span {
+    display: flex;
+    align-items: center;
+    justify-content: end;
+}
+.mxWaterLine,
+.mxWalk {
+    stroke-dasharray: 1;
+    animation: mxDraw 0.65s var(--wait, 0s) backwards ease-out;
+}
+@keyframes mxDraw {
+    from {
+        stroke-dashoffset: 1;
+    }
+}
+.mxTime {
+    font-weight: 400;
+    gap: 10px;
+    min-height: 43px;
+}
+.mxTime strong {
+    margin-left: auto;
+}
+.mxTime b {
+    font-weight: 650;
+}
+.focusRun .mxTime:not(.featured) {
+    color: #b3c4cf;
+}
+.focusRun .featured {
+    background: #e38a4a19;
+    box-shadow: inset 3px 0 #ffac75;
+    color: #ffca9f;
+    padding-inline: 9px;
+}
+.mxMeter {
+    margin: 15px 0 2px;
+    animation: mxPop 0.6s backwards;
+}
+.mxMeter strong {
+    display: block;
+    font-size: 1.35em;
+}
+.mxMeter .mxTotals {
+    display: flex;
+    justify-content: space-between;
+    font-size: 1.16em;
+}
+.mxTotals span:last-child {
+    text-align: right;
+}
+.mxTotals small {
+    font-size: 0.77em;
+    font-weight: 400;
+    display: block;
+    color: var(--pale);
+}
+.mxYearDot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ink);
+    margin-right: 6px;
+}
+.mxGauge {
+    height: 6px;
+    margin: 31px 0 9px;
+    border-radius: 8px;
+    background: #ffb180;
+    position: relative;
+    animation: mxReach 1.15s ease-out;
+}
+.mxGauge i {
+    left: var(--marker);
+    transform: translateX(-50%);
+    display: block;
+    width: 3px;
+    height: 13px;
+    position: absolute;
+    bottom: -3px;
+    background: white;
+}
+.mxGauge b {
+    position: absolute;
+    bottom: 13px;
+    left: clamp(3em, var(--marker), 100% - 3em);
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 0.9em;
+    font-style: normal;
+    color: var(--gold);
+}
+@keyframes mxReach {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+    to {
+        clip-path: inset(-50px 0 -10px 0);
+    }
+}
+.mxWalkRow {
+    min-height: 69px;
+    gap: 14px;
+}
+.mxWalkRow span:nth-child(2) {
+    color: #d6e0e6;
+}
+.mxWalkRow span:nth-child(3) {
+    margin-left: auto;
+    text-align: right;
+    font-weight: 400;
+}
+.mxWalkRow strong,
+.mxWalkRow b {
+    display: block;
+    color: white;
+}
+.mxWalkRow strong {
+    font-size: 1.45em;
+}
+.mxWalkRow b {
+    font-size: 1.13em;
+}
+.mxWalk {
+    animation-duration: 1.2s;
+}
+@media (max-height: 820px) {
+    @container (min-width:736px) {
+        .mx {
+            padding-block: 2.3%;
+            min-height: clamp(395px, 44cqw, 475px);
+        }
+        .mx .rideVisual {
+            padding-block: 15px;
+        }
+        .mx .mxToggle {
+            margin-bottom: 10px;
+        }
+        .mx .mxGrid {
+            gap: 3px;
+            margin-bottom: 8px;
+        }
+        .mx .mxDay {
+            min-height: 27px;
+        }
+        .mx .mxKey {
+            min-height: 31px;
+        }
+        .mx .rideHint {
+            margin-top: 7px;
+        }
+        .mx .mxArcs {
+            max-height: 220px;
+        }
+        .mx .mxDial {
+            max-height: 224px;
+        }
+        .mx .mxLink {
+            min-height: 35px;
+        }
+        .mx .mxTime {
+            min-height: 39px;
+        }
+    }
+}
+@container (max-width:740px) {
+    .mx .story h2 {
+        font-size: clamp(31px, 7cqw, 43px);
+    }
+    .mx .story p {
+        font-size: 16px;
+    }
+    .mx .rideVisual {
+        max-width: 450px;
+    }
+    .mxSlot {
+        min-height: 37px;
+    }
+    .mxTime,
+    .mxWalkRow {
+        gap: 7px;
+    }
+}
+@container (max-width:390px) {
+    .mxKeys {
+        gap: 0 6px;
+    }
+    .mxKey {
+        font-size: 12px;
+        letter-spacing: -0.02em;
+        gap: 3px;
+    }
+    .mxGrid {
+        gap: 3px;
+    }
+    .mxDay {
+        min-height: 31px;
+    }
+    .mxRankInner {
+        min-height: 53px;
+    }
+    .mxWindow {
+        gap: 9px;
+    }
+    .mxSlot {
+        gap: 4px;
+        font-size: 12px;
+    }
+    .mxWater {
+        gap: 6px;
+    }
+    .mxWater > div {
+        padding: 2px 0 10px;
+        font-size: 11px;
+    }
+    .mxLink {
+        font-size: 12px;
+    }
+    .mx .rideHint {
+        font-size: 12px;
+    }
+    .mx .mxTime {
+        letter-spacing: -0.015em;
+    }
+}
+
+.mxList {
+    max-height: 320px;
+    overflow-y: auto;
+}
+.mx .mxRanks {
+    grid-auto-rows: 1fr;
+}
+.mx .mxRank {
+    min-width: 0;
+}
+.mxDay:focus-visible {
+    outline-offset: -3px;
+}
+.mx .mxTime,
+.mx .mxKey,
+.mx .mxWalkRow,
+.mx .mxLink {
+    overflow-wrap: anywhere;
+}
+.mx .mxLink strong {
+    flex-shrink: 0;
+}
+.mx .mxTotals {
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.mx .mxTotals span {
+    overflow-wrap: anywhere;
+}
+}

@@ -36,6 +36,7 @@ public sealed class DatabaseInitializer(
                 "CreatedAtUtc" INTEGER NOT NULL, "CompletedAtUtc" INTEGER NULL);
             CREATE TABLE IF NOT EXISTS "McpEffects" ("Id" TEXT NOT NULL PRIMARY KEY, "EntityId" TEXT NULL);
             """, cancellationToken);
+        await RecapStorage.InitializeAsync(db, cancellationToken);
         await McpLibraryRevision.EnsureAsync(db, cancellationToken);
         await ReportUntrackedOriginalsAsync(db, cancellationToken);
 
