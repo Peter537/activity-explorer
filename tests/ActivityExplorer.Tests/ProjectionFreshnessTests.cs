@@ -14,6 +14,208 @@ namespace ActivityExplorer.Tests;
 public sealed class ProjectionFreshnessTests
 {
     [Fact]
+    public async Task Cancelling_a_waiter_keeps_rebuilds_serialized_and_other_profiles_independent()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var first = await fixture.AddOwnerAsync("Busy profile");
+        var other = await fixture.AddOwnerAsync("Independent profile");
+        await fixture.AddActivityAsync(first, 2000);
+        var pause = new PauseActivityRead();
+        using var service = new StatisticsService(fixture.CreateFactory(pause));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var held = service.RecomputeAsync(first, deadline.Token);
+        Task? queued = null;
+        try
+        {
+            await pause.Paused.Task.WaitAsync(deadline.Token);
+            using var cancel = new CancellationTokenSource();
+            var waiting = service.RecomputeAsync(first, cancel.Token);
+            Assert.False(waiting.IsCompleted);
+            await cancel.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(TimeSpan.FromSeconds(5)));
+
+            queued = service.RecomputeAsync(first, deadline.Token);
+            await service.RecomputeAsync(other, deadline.Token);
+            Assert.False(queued.IsCompleted);
+            Assert.Equal(1, service.ActiveOwnerCount);
+        }
+        finally
+        {
+            pause.Resume.TrySetResult();
+            await Task.WhenAll(held, queued ?? Task.CompletedTask);
+        }
+        await service.RecomputeAsync(first, deadline.Token);
+        Assert.True((await fixture.ReadRecordsAsync(first)).Available);
+        Assert.Equal(0, service.ActiveOwnerCount);
+        await service.RecomputeAsync(Guid.NewGuid(), deadline.Token);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.RecomputeAsync(first, new CancellationToken(canceled: true)));
+        Assert.Equal(0, service.ActiveOwnerCount);
+    }
+
+    [Fact]
+    public async Task Cancelling_a_queued_publication_leaves_both_profiles_retryable()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var first = await fixture.AddOwnerAsync("Publishing");
+        var other = await fixture.AddOwnerAsync("Queued");
+        await fixture.AddActivityAsync(first, 1_000);
+        await fixture.AddActivityAsync(other, 2_000);
+        var pause = new PausePublication();
+        using var service = new StatisticsService(fixture.CreateFactory(pause));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var publishing = service.RecomputeAsync(first, deadline.Token);
+        try
+        {
+            await pause.Paused.Task.WaitAsync(deadline.Token);
+            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
+            var queued = service.RecomputeAsync(other, cancel.Token);
+            // SQLite completes its reads synchronously. Check the last input reader has
+            // been disposed before cancelling, while the first writer still owns the gate.
+            Assert.True(pause.SecondReadFinished);
+            Assert.False(queued.IsCompleted);
+            await cancel.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            pause.Resume.TrySetResult();
+            await publishing;
+        }
+        Assert.True((await fixture.ReadRecordsAsync(first)).Available);
+        Assert.False((await fixture.ReadRecordsAsync(other)).Available);
+        await service.RecomputeAsync(other, deadline.Token);
+        Assert.True((await fixture.ReadRecordsAsync(other)).Available);
+    }
+
+    [Fact]
+    public async Task Replacing_statistics_rolls_back_deletion_on_insert_failure_and_preserves_newer_versions()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var owner = await fixture.AddOwnerAsync("Replacement");
+        using var statistics = new StatisticsService(fixture.Factory);
+        await fixture.AddActivityAsync(owner, 1_000);
+        await statistics.RecomputeAsync(owner);
+        await using var db = fixture.Factory.CreateDbContext();
+        var original = await db.StatisticSnapshots.OrderBy(x => x.Id).Select(x => x.Id).ToArrayAsync();
+        Assert.NotEmpty(original);
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER RejectReplacement BEFORE INSERT ON StatisticSnapshots
+            BEGIN SELECT RAISE(ABORT, 'replacement failed'); END;
+            """);
+        await Assert.ThrowsAsync<DbUpdateException>(() => statistics.RecomputeAsync(owner));
+        Assert.Equal(0, statistics.ActiveOwnerCount);
+        Assert.Equal(original, await db.StatisticSnapshots.OrderBy(x => x.Id).Select(x => x.Id).ToArrayAsync());
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectReplacement");
+        await db.StatisticSnapshots.Where(x => x.Id == original[0])
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.ComputationVersion, int.MaxValue));
+        await statistics.RecomputeAsync(owner).WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Equal(original, await db.StatisticSnapshots.OrderBy(x => x.Id).Select(x => x.Id).ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task Rebuilding_many_records_preserves_joins_values_and_generation_when_a_late_insert_fails()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var owner = await fixture.AddOwnerAsync("Large rebuild");
+        var other = await fixture.AddOwnerAsync("Other records");
+        await fixture.AddActivityAsync(other, 1_000);
+        using var statistics = new StatisticsService(fixture.Factory);
+        await statistics.RecomputeAsync(other);
+        var otherRecords = await statistics.GetRecordsAsync(other);
+        Assert.NotEmpty(otherRecords);
+        var start = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var points = Enumerable.Range(0, 1801).Select(i => new TrackPoint(start.AddSeconds(i),
+            55 + i * .00004, 12, i * 5, 15, 5, 130, 80, 211.125, 16, 15)).ToArray();
+        var payload = TrackCodec.Encode(points);
+        await using var db = fixture.Factory.CreateDbContext();
+        foreach (var sport in new[] { SportKind.Cycling, SportKind.Running })
+        foreach (var indoor in new[] { true, false })
+        {
+            db.Activities.Add(new Core.Domain.Activity
+            {
+                OwnerId = owner, Title = "Record activity", NaturalFingerprint = $"{sport}-{indoor}",
+                Sport = sport, IsIndoor = indoor, StartTimeUtc = start, DistanceMeters = 9000.123456789,
+                MovingTimeSeconds = 1800, ElapsedTimeSeconds = 1800, ElevationGainMeters = 20,
+                Stream = new ActivityStream { OwnerId = owner, PointCount = points.Length, CompressedPayload = payload }
+            });
+        }
+        await db.SaveChangesAsync();
+        var before = DateTimeOffset.UtcNow;
+        await statistics.RecomputeAsync(owner);
+        var rows = db.StatisticSnapshots.AsNoTracking().Where(x => x.OwnerId == owner);
+        var original = await rows.OrderBy(x => x.Id).ToArrayAsync();
+        Assert.True(original.Length > 64);
+        Assert.All(original, row =>
+        {
+            Assert.NotEqual(Guid.Empty, row.Id);
+            Assert.Equal(RecordCatalog.ComputationVersion, row.ComputationVersion);
+            Assert.InRange(row.ComputedAtUtc, before, DateTimeOffset.UtcNow);
+        });
+        Assert.Contains(original, row => row.Kind == RecordKind.Distance && row.Value == 9000.123456789);
+        foreach (var scope in Enum.GetValues<RecordScope>())
+        {
+            var actual = await statistics.GetRecordsAsync(owner, scope);
+            Assert.Equal(original.Where(x => x.Scope == scope).OrderBy(x => x.Id)
+                    .Select(x => (x.Id, x.ActivityId, x.Sport, x.Kind, x.Key, x.Value, x.CoveragePercent)),
+                actual.OrderBy(x => x.Id).Select(x => (x.Id, x.ActivityId, x.Sport, x.Kind, x.Key, x.Value, x.CoveragePercent)));
+        }
+        var states = db.OwnerProjectionVersions.AsNoTracking().Where(x => x.OwnerId == owner);
+        var previous = await states.SingleAsync();
+        Assert.Equal(original.Length, previous.RecordsCount);
+        Assert.Equal(previous.InputGeneration, previous.RecordsGeneration);
+        await fixture.AddActivityAsync(owner, 12_345);
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER FailLater BEFORE INSERT ON StatisticSnapshots
+            WHEN (SELECT count(*) FROM StatisticSnapshots WHERE OwnerId=NEW.OwnerId) >= 64
+            BEGIN SELECT RAISE(ABORT, 'late insert'); END;
+            """);
+        var failure = await Assert.ThrowsAsync<DbUpdateException>(() => statistics.RecomputeAsync(owner));
+        Assert.Contains("late insert", failure.InnerException!.Message);
+        Assert.Equal(original.Select(x => x.Id), await rows.OrderBy(x => x.Id).Select(x => x.Id).ToListAsync());
+        var pending = await states.SingleAsync();
+        Assert.True(pending.InputGeneration > previous.InputGeneration);
+        Assert.Equal(previous.RecordsGeneration, pending.RecordsGeneration);
+        Assert.Equal(previous.RecordsCount, pending.RecordsCount);
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER FailLater");
+        await statistics.RecomputeAsync(owner);
+        Assert.Contains(await statistics.GetRecordsAsync(owner), record => record.Kind == RecordKind.Distance && record.Value == 12_345);
+        Assert.Equal(otherRecords, await statistics.GetRecordsAsync(other));
+    }
+
+    [Fact]
+    public async Task Publishing_new_records_in_an_mcp_operation_records_an_inserted_id()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var owner = await fixture.AddOwnerAsync("New records");
+        await fixture.AddActivityAsync(owner, 1_000);
+        using var operation = new McpOperationScope(Guid.NewGuid(), typeof(StatisticSnapshot));
+        using var statistics = new StatisticsService(fixture.Factory);
+        await statistics.RecomputeAsync(owner);
+        await using var db = fixture.Factory.CreateDbContext();
+        var effect = await db.McpEffects.SingleAsync(x => x.Id == operation.Id);
+        Assert.True(await db.StatisticSnapshots.AnyAsync(x => x.Id == effect.EntityId && x.OwnerId == owner));
+    }
+
+    [Fact]
+    public async Task Deleting_the_last_statistics_in_an_mcp_operation_still_records_an_effect()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var owner = await fixture.AddOwnerAsync("Last record");
+        await fixture.AddActivityAsync(owner, 1_000);
+        await fixture.Statistics.RecomputeAsync(owner);
+        await using var db = fixture.Factory.CreateDbContext();
+        var previous = await db.StatisticSnapshots.Select(x => x.Id).ToArrayAsync();
+        Assert.NotEmpty(previous);
+        await db.Activities.Where(x => x.OwnerId == owner).ExecuteDeleteAsync();
+        using var operation = new McpOperationScope(Guid.NewGuid(), typeof(StatisticSnapshot));
+        await fixture.Statistics.RecomputeAsync(owner);
+        Assert.False(await db.StatisticSnapshots.AnyAsync());
+        var effect = await db.McpEffects.SingleAsync(x => x.Id == operation.Id);
+        Assert.Contains(effect.EntityId!.Value, previous);
+    }
+
+    [Fact]
     public async Task Upgrade_marks_legacy_projections_pending_once_and_repair_keeps_them_current_after_restart()
     {
         await using var fixture = await Fixture.CreateAsync(installProjectors: false);
@@ -154,6 +356,30 @@ public sealed class ProjectionFreshnessTests
         Assert.Equal(corrupted, Assert.Single(firstEfforts).ActivityId);
         var secondEfforts = (await fixture.SegmentReader.GetEffortsAsync(second, secondSegment, new(), new()))!.Items;
         Assert.Equal(transfer, Assert.Single(secondEfforts).ActivityId);
+    }
+
+    private sealed class PausePublication : DbCommandInterceptor
+    {
+        public TaskCompletionSource Paused { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool SecondReadFinished { get; private set; }
+
+        public override InterceptionResult DataReaderDisposing(DbCommand command,
+            DataReaderDisposingEventData eventData, InterceptionResult result)
+        {
+            if (Paused.Task.IsCompleted && command.CommandText.Contains("JOIN \"ActivityStreams\"", StringComparison.Ordinal))
+                SecondReadFinished = true;
+            return result;
+        }
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.StartsWith("DELETE FROM \"StatisticSnapshots\"", StringComparison.Ordinal) &&
+                Paused.TrySetResult())
+                await Resume.Task.WaitAsync(cancellationToken);
+            return result;
+        }
     }
 
     private sealed class PauseActivityRead : DbCommandInterceptor

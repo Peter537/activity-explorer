@@ -27,6 +27,22 @@ public sealed partial class ActivityQueryService(
     public Task<DashboardSummary> GetDashboardAsync(DashboardQuery query, CancellationToken cancellationToken = default) => _reader.GetDashboardAsync(query, cancellationToken);
     public Task<TrainingCalendarSummary> GetTrainingCalendarAsync(TrainingCalendarQuery query, CancellationToken cancellationToken = default) => _reader.GetTrainingCalendarAsync(query, cancellationToken);
 
+    public async Task<ActivityPreviewData?> GetPreviewAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var item = await db.Activities.AsNoTracking()
+            .Where(x => x.Id == id && x.OwnerId == ownerId)
+            .Select(x => new
+            {
+                x.OwnerId, x.GearName, x.AverageSpeedMetersPerSecond, x.AverageHeartRate,
+                Payload = x.Stream == null ? null : x.Stream.CompressedPayload
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (item is null) return null;
+        return new(item.OwnerId, item.GearName, item.AverageSpeedMetersPerSecond, item.AverageHeartRate,
+            item.Payload is null ? [] : await TrackCodec.DecodeAsync(item.Payload, cancellationToken));
+    }
+
     public async Task<ActivityDetail?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);

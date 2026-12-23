@@ -1,4 +1,5 @@
-using System.Collections.Concurrent;
+using System.Data.Common;
+using System.Text;
 using ActivityExplorer.Core.Contracts;
 using ActivityExplorer.Core.Domain;
 using ActivityExplorer.Core.Models;
@@ -8,18 +9,41 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ActivityExplorer.Infrastructure.Services;
 
-public sealed partial class StatisticsService(IDbContextFactory<ExplorerDbContext> contextFactory, TimeProvider? timeProvider = null) : IStatisticsService
+public sealed partial class StatisticsService(IDbContextFactory<ExplorerDbContext> contextFactory, TimeProvider? timeProvider = null) : IStatisticsService, IDisposable
 {
     private static readonly RecordScope[] AllAndIndoorScopes = [RecordScope.All, RecordScope.Indoor];
     private static readonly RecordScope[] AllAndOutdoorScopes = [RecordScope.All, RecordScope.Outdoor];
-    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _ownerGates = new();
+    private readonly Dictionary<Guid, OwnerGate> _ownerGates = [];
+    private readonly SemaphoreSlim _publication = new(1, 1);
+
+    internal int ActiveOwnerCount
+    {
+        get { lock (_ownerGates) return _ownerGates.Count; }
+    }
+
+    private sealed class OwnerGate : IDisposable
+    {
+        public readonly SemaphoreSlim Semaphore = new(1, 1);
+        public int Users;
+        public void Dispose() => Semaphore.Dispose();
+    }
 
     public async Task RecomputeAsync(Guid ownerId, CancellationToken cancellationToken = default)
     {
-        var gate = _ownerGates.GetOrAdd(ownerId, _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        OwnerGate gate;
+        lock (_ownerGates)
+        {
+            if (!_ownerGates.TryGetValue(ownerId, out gate!))
+                _ownerGates.Add(ownerId, gate = new OwnerGate());
+            // Count queued callers too. They must never race a replacement semaphore.
+            gate.Users++;
+        }
+        var acquired = false;
         try
         {
+            await gate.Semaphore.WaitAsync(cancellationToken);
+            acquired = true;
             await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
             long generation;
             List<Activity> activities;
@@ -31,6 +55,9 @@ public sealed partial class StatisticsService(IDbContextFactory<ExplorerDbContex
             }
             var snapshots = new Dictionary<(RecordScope Scope, SportKind Sport, RecordKind Kind, string Key), StatisticSnapshot>();
 
+            // Reuse only scratch capacity within this rebuild. The two traversals
+            // still apply their own GPS requirements and distance-reset rules.
+            var distanceBuffer = new List<BestEffortCalculator.DistanceSample>();
             foreach (var activity in activities)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -49,58 +76,141 @@ public sealed partial class StatisticsService(IDbContextFactory<ExplorerDbContex
 
                 if (activity.Stream is null) continue;
                 var points = TrackCodec.Decode(activity.Stream.CompressedPayload);
-                foreach (var scope in scopes)
+                // The effort depends on the stream, not the leaderboard it contributes to.
+                var distances = RecordCatalog.DistanceTargets(activity.Sport);
+                var seconds = BestEffortCalculator.BestDistances(points, activity.Sport,
+                    distances.Select(x => x.Target).ToArray(), timed: false, distanceBuffer, cancellationToken);
+                for (var i = 0; i < distances.Count; i++)
                 {
-                    foreach (var target in RecordCatalog.DistanceTargets(activity.Sport))
-                    {
-                        var effort = BestEffortCalculator.BestDistance(points, target.Target, activity.Sport);
-                        if (effort.HasValue)
-                            KeepLower(snapshots, activity, scope, RecordKind.DistanceEffort, target.Key,
-                                effort.Value.Value, effort.Value.CoveragePercent);
-                    }
+                    if (seconds[i] is not { } value) continue;
+                    foreach (var scope in scopes)
+                        KeepLower(snapshots, activity, scope, RecordKind.DistanceEffort, distances[i].Key, value, 100);
+                }
 
-                    foreach (var target in RecordCatalog.TimedDistanceTargets(activity.Sport))
-                    {
-                        var effort = BestEffortCalculator.BestTimedDistance(points, target.Target, activity.Sport);
-                        if (effort.HasValue)
-                            KeepHigher(snapshots, activity, scope, RecordKind.TimedDistanceEffort, target.Key,
-                                effort.Value.Value, effort.Value.CoveragePercent);
-                    }
+                var times = RecordCatalog.TimedDistanceTargets(activity.Sport);
+                var meters = BestEffortCalculator.BestDistances(points, activity.Sport,
+                    times.Select(x => x.Target).ToArray(), timed: true, distanceBuffer, cancellationToken);
+                for (var i = 0; i < times.Count; i++)
+                {
+                    if (meters[i] is not { } value) continue;
+                    foreach (var scope in scopes)
+                        KeepHigher(snapshots, activity, scope, RecordKind.TimedDistanceEffort, times[i].Key, value, 100);
+                }
 
-                    foreach (var target in RecordCatalog.PowerTargets)
-                    {
-                        var curve = BestEffortCalculator.BestPower(points, target.Target);
-                        if (curve.HasValue)
-                            KeepHigher(snapshots, activity, scope, RecordKind.PowerCurve, target.Key,
-                                curve.Value.Value, curve.Value.CoveragePercent);
-                    }
+                var powers = RecordCatalog.PowerTargets;
+                var curves = BestEffortCalculator.BestPowers(points, powers.Select(x => x.Target).ToArray(),
+                    cancellationToken: cancellationToken);
+                for (var i = 0; i < powers.Count; i++)
+                {
+                    if (curves[i] is not { } curve) continue;
+                    foreach (var scope in scopes)
+                        KeepHigher(snapshots, activity, scope, RecordKind.PowerCurve, powers[i].Key,
+                            curve.Value, curve.CoveragePercent);
                 }
             }
 
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            if (generation != await ProjectionVersions.ReadActivityGenerationAsync(db, ownerId, cancellationToken) ||
-                !await db.Owners.AnyAsync(owner => owner.Id == ownerId, cancellationToken)) return;
-
-            var previous = await db.StatisticSnapshots.Where(x => x.OwnerId == ownerId).ToListAsync(cancellationToken);
-            if (previous.Any(snapshot => snapshot.ComputationVersion > RecordCatalog.ComputationVersion)) return;
-            db.StatisticSnapshots.RemoveRange(previous);
-            db.StatisticSnapshots.AddRange(snapshots.Values);
-            var state = await db.OwnerProjectionVersions.FindAsync([ownerId], cancellationToken);
-            if (state is null)
+            // SQLite can publish only one set of records at a time. Queue here instead of
+            // making concurrent rebuilds wait in the provider's busy retry loop.
+            await _publication.WaitAsync(cancellationToken);
+            try
             {
-                state = new OwnerProjectionVersion { OwnerId = ownerId, InputGeneration = generation };
-                db.OwnerProjectionVersions.Add(state);
+                await PublishAsync(db, ownerId, generation, snapshots.Values, cancellationToken);
             }
-            state.RecordsGeneration = generation;
-            state.RecordsCount = snapshots.Count;
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            finally
+            {
+                _publication.Release();
+            }
         }
         finally
         {
-            gate.Release();
+            if (acquired) gate.Semaphore.Release();
+            lock (_ownerGates)
+            {
+                if (--gate.Users == 0)
+                {
+                    _ownerGates.Remove(ownerId);
+                    gate.Dispose();
+                }
+            }
         }
     }
+
+    private static async Task PublishAsync(ExplorerDbContext db, Guid ownerId, long generation,
+        ICollection<StatisticSnapshot> snapshots, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (generation != await ProjectionVersions.ReadActivityGenerationAsync(db, ownerId, cancellationToken) ||
+            !await db.Owners.AnyAsync(owner => owner.Id == ownerId, cancellationToken)) return;
+
+        var previous = db.StatisticSnapshots.Where(x => x.OwnerId == ownerId);
+        if (await previous.AnyAsync(x => x.ComputationVersion > RecordCatalog.ComputationVersion, cancellationToken)) return;
+        // MCP receipts rely on tracked changes, including when a rebuild removes the last record.
+        if (McpOperationScope.Current is null)
+        {
+            await previous.ExecuteDeleteAsync(cancellationToken);
+            await InsertSnapshotsAsync(db, snapshots, cancellationToken);
+        }
+        else
+        {
+            db.StatisticSnapshots.RemoveRange(await previous.ToListAsync(cancellationToken));
+            db.StatisticSnapshots.AddRange(snapshots);
+        }
+        var state = await db.OwnerProjectionVersions.FindAsync([ownerId], cancellationToken);
+        if (state is null)
+        {
+            state = new OwnerProjectionVersion { OwnerId = ownerId, InputGeneration = generation };
+            db.OwnerProjectionVersions.Add(state);
+        }
+        state.RecordsGeneration = generation;
+        state.RecordsCount = snapshots.Count;
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    // Keep binding costs low and stay below 999 SQLite parameters (16 rows x 11 fields).
+    // Only the positional placeholders are generated. EF binds all values and
+    // enlists the command in the same transaction as the delete and version update.
+    private static async Task InsertSnapshotsAsync(ExplorerDbContext db, ICollection<StatisticSnapshot> snapshots,
+        CancellationToken cancellationToken)
+    {
+        const int batchSize = 16;
+        const string insert = """
+            INSERT INTO "StatisticSnapshots"
+                ("Id", "OwnerId", "Sport", "Kind", "Scope", "Key", "Value", "ActivityId",
+                 "CoveragePercent", "ComputationVersion", "ComputedAtUtc")
+            VALUES
+            """;
+        foreach (var batch in snapshots.Chunk(batchSize))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var sql = new StringBuilder(insert);
+            var values = new List<object>(batch.Length * 11);
+            foreach (var row in batch)
+            {
+                var start = values.Count;
+                values.AddRange([row.Id, row.OwnerId, (int)row.Sport, (int)row.Kind, (int)row.Scope, row.Key,
+                    row.Value, row.ActivityId, row.CoveragePercent, row.ComputationVersion, row.ComputedAtUtc.UtcTicks]);
+                sql.Append(start == 0 ? " (" : ",(");
+                for (var index = start; index < values.Count; index++)
+                {
+                    if (index != start) sql.Append(',');
+                    sql.Append('{').Append(index).Append('}');
+                }
+                sql.Append(')');
+            }
+            try
+            {
+                var count = await db.Database.ExecuteSqlRawAsync(sql.ToString(), values, cancellationToken);
+                if (count != batch.Length) throw new DbUpdateException("Incomplete statistics publication.");
+            }
+            catch (DbException error)
+            {
+                throw new DbUpdateException("Could not publish statistics.", error);
+            }
+        }
+    }
+
+    public void Dispose() => _publication.Dispose();
 
     private readonly StatisticsReadService _reader = new(contextFactory, timeProvider);
     public Task<IReadOnlyList<PersonalRecord>> GetRecordsAsync(Guid? ownerId, RecordScope scope = RecordScope.All, CancellationToken cancellationToken = default) => _reader.GetRecordsAsync(ownerId, scope, cancellationToken);

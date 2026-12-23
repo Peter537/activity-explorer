@@ -8,6 +8,26 @@ namespace ActivityExplorer.Tests;
 public sealed class ChartSeriesTests
 {
     [Fact]
+    public void Clipping_inside_a_line_starts_a_segment_without_changing_the_source()
+    {
+        var full = ChartSeriesBuilder.BuildRangeSamples(TestSupport.Track(10), point => point.HeartRate, ChartAxisKind.ElapsedTime);
+        var clipped = ChartSeriesBuilder.ClipRangeSamples(full, 2, 5);
+        Assert.False(full[2].StartsNewSegment);
+        Assert.True(clipped[0].StartsNewSegment);
+        Assert.Equal(full.Skip(3).Take(3), clipped.Skip(1));
+    }
+
+    [Fact]
+    public void Downsampling_keeps_the_first_tied_extremes_in_source_order_and_one_sample_per_flat_bucket()
+    {
+        double[] pattern = [9, 9, 1, 1, 4, 4, 4, 4, 1, 1, 9, 9];
+        var points = TestSupport.Track(40).Select((point, index) => point with { HeartRate = pattern[index % 12] }).ToArray();
+        var series = ChartSeriesBuilder.Build(points, point => point.HeartRate, ChartAxisKind.ElapsedTime, maximumSamples: 21);
+        Assert.Equal([0, 2, 4, 8, 10, 12, 14, 16, 20, 22, 24, 26, 28, 32, 34, 36, 38],
+            series.Samples.Select(sample => sample.SourceIndex));
+    }
+
+    [Fact]
     public void Range_geometry_uses_full_source_positions_and_exact_fractional_endpoints()
     {
         var points = TestSupport.Track(1_000).Select((point, index) => point with { HeartRate = 100 + index }).ToArray();

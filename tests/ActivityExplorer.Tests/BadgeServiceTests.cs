@@ -17,6 +17,41 @@ namespace ActivityExplorer.Tests;
 public sealed class BadgeServiceTests
 {
     [Fact]
+    public async Task Overview_streams_profiles_in_name_order_and_isolates_timezone_errors()
+    {
+        await using var setup = await Setup.CreateAsync();
+        var empty = new OwnerProfile { DisplayName = "Zero", TimeZoneId = "UTC" };
+        var invalid = new OwnerProfile { DisplayName = "Missing zone", TimeZoneId = "Invalid/Zone" };
+        var active = new OwnerProfile { DisplayName = "Active", TimeZoneId = "Europe/Copenhagen" };
+        await using (var db = await setup.Factory.CreateDbContextAsync())
+        {
+            db.AddRange(empty, invalid, active);
+            for (var i = 0; i < 3; i++)
+                db.Activities.Add(new Activity
+                {
+                    OwnerId = active.Id, Title = "Ride", NaturalFingerprint = $"ride-{i}", Sport = SportKind.Cycling,
+                    StartTimeUtc = new(2025, 12, 31, 23, i, 0, TimeSpan.Zero), DistanceMeters = 50000, MovingTimeSeconds = 3600
+                });
+            await db.SaveChangesAsync();
+        }
+        var counter = new QueryCounter();
+        var path = setup.Services.GetRequiredService<AppDataPaths>().DatabasePath;
+        var factory = new Factory(new DbContextOptionsBuilder<ExplorerDbContext>().UseSqlite($"Data Source={path}")
+            .AddInterceptors(counter).Options);
+        var service = new BadgeService(factory, new FixedTime());
+        var rows = await service.GetOverviewAsync();
+        Assert.DoesNotContain("ActivityStreams", Assert.Single(counter.Commands), StringComparison.Ordinal);
+        Assert.Equal([active.Id, invalid.Id, empty.Id], rows.Select(row => row.OwnerId));
+        Assert.Contains("timezone", rows[1].Error);
+        Assert.Equal(0, rows[2].EarnedCount);
+        Assert.Null(rows[2].Error);
+        var catalogue = await service.GetCatalogueAsync(active.Id);
+        Assert.True(catalogue.EarnedCount > 0);
+        Assert.Equal(catalogue.EarnedCount, rows[0].EarnedCount);
+        Assert.Equal(catalogue.Level, rows[0].Level);
+    }
+
+    [Fact]
     public async Task Import_duplicate_transfer_delete_and_reimport_recalculate_without_award_storage()
     {
         await using var setup = await Setup.CreateAsync();

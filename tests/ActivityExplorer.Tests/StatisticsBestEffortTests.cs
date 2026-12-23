@@ -10,6 +10,64 @@ namespace ActivityExplorer.Tests;
 public sealed class StatisticsBestEffortTests
 {
     [Fact]
+    public void Timed_targets_keep_fractional_start_windows_when_elapsed_subtraction_rounds_down()
+    {
+        var points = new[]
+        {
+            Point(DateTimeOffset.UnixEpoch, distance: 0),
+            Point(DateTimeOffset.UnixEpoch.AddMilliseconds(255022), distance: 0),
+            Point(DateTimeOffset.UnixEpoch.AddSeconds(300), distance: 450),
+            Point(DateTimeOffset.UnixEpoch.AddSeconds(600), distance: 750)
+        };
+        var meters = BestEffortCalculator.BestDistances(points, SportKind.Cycling, [60, 300, 600], timed: true);
+        Assert.Equal(705.022, meters[1]!.Value, precision: 9);
+    }
+
+    [Fact]
+    public void Batched_power_preserves_the_first_full_coverage_winner_on_a_partial_tie()
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        var points = Enumerable.Range(0, 121).Select(i => Point(start.AddSeconds(i), power: i == 59 ? 0 : 100)).ToArray();
+        var results = BestEffortCalculator.BestPowers(points, [5, 60, 300]);
+
+        Assert.Equal(new EffortResult(100, 100), results[1]);
+        Assert.Null(results[2]);
+    }
+
+    [Theory]
+    [InlineData(SportKind.Running)]
+    [InlineData(SportKind.Rowing)]
+    public void Batched_distances_keep_distinct_gps_rules_and_segment_resets(SportKind sport)
+    {
+        var points = new[]
+        {
+            Point(DateTimeOffset.UnixEpoch, distance: 0),
+            Point(DateTimeOffset.UnixEpoch.AddSeconds(100), distance: 500),
+            Point(DateTimeOffset.UnixEpoch, 0, 0, 0),
+            Point(DateTimeOffset.UnixEpoch.AddSeconds(100), 0, 0.001, 200)
+        };
+        var seconds = BestEffortCalculator.BestDistances(points, sport, [100, 500, 600], timed: false);
+        Assert.Equal(sport == SportKind.Rowing ? 20d : 50d, seconds[0]);
+        Assert.Equal(sport == SportKind.Rowing ? 100d : (double?)null, seconds[1]);
+        Assert.Null(seconds[2]);
+        Assert.Equal(new double?[] { 250, 500, null },
+            BestEffortCalculator.BestDistances(points, sport, [50, 100, 110], timed: true));
+    }
+
+    [Fact]
+    public void Rebuild_scratch_does_not_carry_segments_across_tracks_or_eligibility_changes()
+    {
+        var buffer = new List<BestEffortCalculator.DistanceSample>();
+        var start = DateTimeOffset.UnixEpoch;
+        var indoor = Enumerable.Range(0, 7201).Select(i => Point(start.AddSeconds(i), distance: i * 5)).ToArray();
+        var outside = new[] { Point(start, 0, 0, 0), Point(start.AddSeconds(12), 0, .001, 60) };
+        Assert.Equal(300d, BestEffortCalculator.BestDistances(indoor, SportKind.Cycling, [60], true, buffer: buffer)[0]);
+        Assert.Null(BestEffortCalculator.BestDistances(indoor, SportKind.Cycling, [60], false, buffer: buffer)[0]);
+        Assert.Equal(12d, BestEffortCalculator.BestDistances(outside, SportKind.Running, [60], false, buffer: buffer)[0]);
+        Assert.Null(BestEffortCalculator.BestDistances([], SportKind.Running, [60], true, buffer: buffer)[0]);
+    }
+
+    [Fact]
     public void Every_benchmark_catalog_and_display_order_increases_by_numeric_target()
     {
         foreach (var sport in Enum.GetValues<SportKind>())

@@ -45,9 +45,12 @@ public sealed partial class BrowserRegressionTests
             });
             var page = await context.NewPageAsync();
             var externalRequests = new List<string>();
+            var mapModules = new List<string>();
             var mapResponses = new List<(string Url, int Status)>();
             page.Request += (sender, request) =>
             {
+                if (request.Url.StartsWith(origin + "/vendor/maplibre-gl", StringComparison.Ordinal) &&
+                    request.Url.EndsWith(".mjs", StringComparison.Ordinal)) mapModules.Add(request.Url);
                 if (Uri.TryCreate(request.Url, UriKind.Absolute, out var uri) && !IPAddress.TryParse(uri.Host, out var address)
                     && !string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase))
                     externalRequests.Add(request.Url);
@@ -59,7 +62,10 @@ public sealed partial class BrowserRegressionTests
             };
 
             await page.SetViewportSizeAsync(3000, 900);
+            await page.GotoAsync(origin + "/activities", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+            Assert.Empty(mapModules);
             await page.GotoAsync(origin + "/map", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+            Assert.Contains(origin + "/vendor/maplibre-gl.mjs", mapModules);
             var responseDeadline = DateTimeOffset.UtcNow.AddSeconds(5);
             while (DateTimeOffset.UtcNow < responseDeadline && MapEndpoints.Any(endpoint =>
                        !mapResponses.Any(response => response.Url.Contains($"/internal/map/{endpoint}", StringComparison.Ordinal))))
@@ -1447,6 +1453,7 @@ public sealed partial class BrowserRegressionTests
             CreateNoWindow = true
         };
         start.Environment["Urls"] = origin;
+        start.Environment["DOTNET_ADD_GLOBAL_TOOLS_TO_PATH"] = "0";
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
         start.Environment["ACTIVITY_EXPLORER_DATA"] = dataRoot;
         var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start Activity Explorer.");

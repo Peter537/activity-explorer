@@ -167,11 +167,17 @@ public sealed partial class DatabaseIntegrationTests
     {
         await using var fixture = await ImportRecoveryFixture.CreateAsync();
         await using (var schema = await fixture.Setup.Factory.CreateDbContextAsync())
+        {
             await ProjectionVersions.EnsureAsync(schema, CancellationToken.None);
+            // Exercise the real insert, including publication outside the change tracker.
+            await schema.Database.ExecuteSqlRawAsync("""
+                CREATE TRIGGER RejectPublication BEFORE INSERT ON StatisticSnapshots
+                BEGIN SELECT RAISE(ABORT, 'Synthetic record publication failure'); END;
+                """);
+        }
         var batchId = await fixture.AddBatchAsync("repair-needed", TestSupport.Gpx());
-        var processor = fixture.CreateProcessor(fixture.WithInterceptor(new FailRecordPublication()));
 
-        await processor.ProcessAsync(batchId);
+        await fixture.Processor.ProcessAsync(batchId);
 
         await using (var db = await fixture.Setup.Factory.CreateDbContextAsync())
         {
@@ -181,8 +187,9 @@ public sealed partial class DatabaseIntegrationTests
             Assert.Null(batch.ErrorMessage);
             Assert.Contains("pending repair", batch.Summary);
             Assert.True(await ProjectionVersions.PendingRecords(db).AnyAsync(state => state.OwnerId == fixture.Owner));
+            await db.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectPublication");
         }
-        var statistics = new StatisticsService(fixture.Setup.Factory);
+        using var statistics = new StatisticsService(fixture.Setup.Factory);
         using var worker = new StatisticsRepairWorker(fixture.Setup.Factory, statistics, NullLogger<StatisticsRepairWorker>.Instance);
         await worker.RunOnceAsync();
         Assert.NotEmpty(await statistics.GetRecordsAsync(fixture.Owner));
@@ -403,17 +410,6 @@ public sealed partial class DatabaseIntegrationTests
             if (eventData.Context!.ChangeTracker.Entries<SourceFile>()
                 .Any(entry => entry.State is EntityState.Added or EntityState.Modified))
                 throw new DbUpdateConcurrencyException("Synthetic candidate save failure");
-            return ValueTask.FromResult(result);
-        }
-    }
-
-    private sealed class FailRecordPublication : SaveChangesInterceptor
-    {
-        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            if (eventData.Context!.ChangeTracker.Entries<StatisticSnapshot>().Any(entry => entry.State == EntityState.Added))
-                throw new DbUpdateException("Synthetic record publication failure");
             return ValueTask.FromResult(result);
         }
     }

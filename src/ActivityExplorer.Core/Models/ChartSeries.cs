@@ -29,26 +29,32 @@ public static class ChartSeriesBuilder
     {
         if (points.Count == 0) return new ChartSeriesData([], null, null, null, 0, 0);
         var firstTime = points.FirstOrDefault(x => x.Timestamp.HasValue)?.Timestamp;
-        var raw = new List<(int Index, double X, double Value)>();
+        var raw = new List<(int Index, double Value)>();
+        var axisMinimum = 0d;
+        var axisMaximum = double.NegativeInfinity;
         for (var index = 0; index < points.Count; index++)
         {
             var value = selector(points[index]);
-            var x = ActivityRangeProjection.AxisValue(points[index], firstTime, axis);
-            if (value.HasValue && x.HasValue && double.IsFinite(value.Value) && double.IsFinite(x.Value))
-                raw.Add((index, x.Value, value.Value));
+            if (ActivityRangeProjection.AxisValue(points[index], firstTime, axis) is not { } x) continue;
+            // Missing sensor readings still contribute to the full horizontal extent.
+            axisMinimum = Math.Min(axisMinimum, x);
+            axisMaximum = Math.Max(axisMaximum, x);
+            if (value.HasValue && double.IsFinite(value.Value))
+                raw.Add((index, value.Value));
         }
 
         if (raw.Count == 0)
-            return new ChartSeriesData([], null, null, null, 0, AxisMaximum(points, firstTime, axis), AxisMinimum(points, firstTime, axis));
+            return new ChartSeriesData([], null, null, null, 0, double.IsNegativeInfinity(axisMaximum) ? 0 : axisMaximum, axisMinimum);
 
         var selected = Downsample(raw, Math.Max(20, maximumSamples));
         var samples = new List<ChartSample>(selected.Count);
-        (int Index, double X, double Value)? previous = null;
+        var previous = -1;
         foreach (var item in selected)
         {
-            var startsNew = previous is null || HasGap(points, selector, previous.Value.Index, item.Index, gapSeconds, axis);
-            samples.Add(new ChartSample(item.Index, item.X, item.Value, startsNew));
-            previous = item;
+            var startsNew = previous < 0 || HasGap(points, selector, previous, item.Index, gapSeconds, axis);
+            var x = ActivityRangeProjection.AxisValue(points[item.Index], firstTime, axis)!.Value;
+            samples.Add(new ChartSample(item.Index, x, item.Value, startsNew));
+            previous = item.Index;
         }
 
         var values = raw.Select(x => x.Value).ToArray();
@@ -58,8 +64,8 @@ public static class ChartSeriesBuilder
             values.Max(),
             values.Average(),
             raw.Count * 100d / points.Count,
-            Math.Max(AxisMaximum(points, firstTime, axis), raw.Max(x => x.X)),
-            AxisMinimum(points, firstTime, axis));
+            axisMaximum,
+            axisMinimum);
     }
 
     public static IReadOnlyList<string> ToSvgSegments(
@@ -111,25 +117,31 @@ public static class ChartSeriesBuilder
         return result;
     }
 
-    private static List<(int Index, double X, double Value)> Downsample(
-        IReadOnlyList<(int Index, double X, double Value)> samples,
+    private static List<(int Index, double Value)> Downsample(
+        List<(int Index, double Value)> samples,
         int maximumSamples)
     {
-        if (samples.Count <= maximumSamples) return samples.ToList();
+        if (samples.Count <= maximumSamples) return samples;
         var bucketCount = Math.Max(1, maximumSamples / 2);
-        var result = new List<(int Index, double X, double Value)>(maximumSamples);
+        var result = new List<(int Index, double Value)>(maximumSamples);
         for (var bucket = 0; bucket < bucketCount; bucket++)
         {
-            var start = bucket * samples.Count / bucketCount;
-            var end = Math.Min(samples.Count, (bucket + 1) * samples.Count / bucketCount);
-            if (start >= end) continue;
-            var range = samples.Skip(start).Take(end - start).ToArray();
-            var minimum = range.MinBy(x => x.Value);
-            var maximum = range.MaxBy(x => x.Value);
+            var start = (int)((long)bucket * samples.Count / bucketCount);
+            var end = (int)((long)(bucket + 1) * samples.Count / bucketCount);
+            // Buckets are nonempty and in source order. Strict comparisons retain the first tie.
+            var minimum = samples[start];
+            var maximum = minimum;
+            for (var index = start + 1; index < end; index++)
+            {
+                var sample = samples[index];
+                if (sample.Value < minimum.Value) minimum = sample;
+                if (sample.Value > maximum.Value) maximum = sample;
+            }
+            if (maximum.Index < minimum.Index) result.Add(maximum);
             result.Add(minimum);
-            if (maximum.Index != minimum.Index) result.Add(maximum);
+            if (maximum.Index > minimum.Index) result.Add(maximum);
         }
-        return result.OrderBy(x => x.Index).Take(maximumSamples).ToList();
+        return result;
     }
 
     private static bool HasGap(
@@ -150,16 +162,6 @@ public static class ChartSeriesBuilder
         }
         return false;
     }
-
-    private static double AxisMaximum(IReadOnlyList<TrackPoint> points, DateTimeOffset? firstTime, ChartAxisKind axis)
-    {
-        var values = points.Select(point => ActivityRangeProjection.AxisValue(point, firstTime, axis)).Where(x => x.HasValue).Select(x => x!.Value);
-        return values.DefaultIfEmpty(0).Max();
-    }
-
-    private static double AxisMinimum(IReadOnlyList<TrackPoint> points, DateTimeOffset? firstTime, ChartAxisKind axis) =>
-        Math.Min(0, points.Select(point => ActivityRangeProjection.AxisValue(point, firstTime, axis))
-            .Where(value => value.HasValue).Select(value => value!.Value).DefaultIfEmpty(0).Min());
 
     public static IReadOnlyList<ChartRangeSample> BuildRangeSamples(
         IReadOnlyList<TrackPoint> points,
@@ -195,7 +197,7 @@ public static class ChartSeriesBuilder
             if (previous is not null && !sample.StartsNewSegment && previous.SourcePosition < startPosition && sample.SourcePosition > startPosition)
                 result.Add(Interpolate(previous, sample, startPosition, true));
             if (sample.SourcePosition >= startPosition && sample.SourcePosition <= endPosition)
-                result.Add(sample with { StartsNewSegment = result.Count == 0 || sample.StartsNewSegment });
+                result.Add(result.Count == 0 && !sample.StartsNewSegment ? sample with { StartsNewSegment = true } : sample);
             if (previous is not null && !sample.StartsNewSegment && previous.SourcePosition < endPosition && sample.SourcePosition > endPosition && endPosition >= startPosition)
                 result.Add(Interpolate(previous, sample, endPosition, result.Count == 0));
             if (sample.SourcePosition > endPosition) break;

@@ -13,7 +13,7 @@ public sealed class GoalService(
 {
     private sealed record ActivityRow(Guid Id, Guid OwnerId, string Title, SportKind Sport, DateTimeOffset StartTime,
         double Distance, double MovingTime, double Ascent);
-    private sealed record LocalActivity(ActivityRow Activity, DateOnly Date);
+    private sealed record ActivityDay(DateOnly Date, List<ActivityRow> Activities);
     private sealed record ReadGoal(PersonalGoal Goal, GoalInfo Info, DateOnly Today,
         TimeZoneInfo? Zone, GoalCalendar.Period? Period, string? Error);
 
@@ -33,7 +33,7 @@ public sealed class GoalService(
         var search = filter.Search?.Trim();
         var now = timeProvider.GetUtcNow();
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await ReadSnapshot.BeginAsync(db, cancellationToken);
         if (ownerId.HasValue) await RequireOwnerAsync(db, ownerId.Value, cancellationToken);
         var goals = await ReadGoals(db).Where(x => !ownerId.HasValue || x.OwnerId == ownerId)
             .ToArrayAsync(cancellationToken);
@@ -97,7 +97,7 @@ public sealed class GoalService(
     {
         var now = timeProvider.GetUtcNow();
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await ReadSnapshot.BeginAsync(db, cancellationToken);
         var goal = await ReadGoals(db).SingleOrDefaultAsync(x => x.Id == goalId, cancellationToken);
         if (goal is null) return null;
         var zone = ReportingTimeZone.Resolve(goal.Owner!.TimeZoneId);
@@ -117,14 +117,14 @@ public sealed class GoalService(
         var activities = Localize(rows, new Dictionary<Guid, TimeZoneInfo> { [goal.OwnerId] = zone }, cancellationToken)
             .GetValueOrDefault(goal.OwnerId, []);
         var history = historyPeriods.Select(period => Evaluate(goal, period, today, activities, cancellationToken)).ToArray();
-        var selectedEdition = selected is null ? null : Evaluate(goal, selected, today, activities, cancellationToken);
-        var contributions = selected is null ? [] : Contribute(goal, selected, activities, cancellationToken);
-        contributionPage = Page(contributionPage, contributions.Length);
+        var contributions = new List<GoalContributionDay>();
+        var selectedEdition = selected is null ? null : Evaluate(goal, selected, today, activities, cancellationToken, contributions);
+        contributionPage = Page(contributionPage, contributions.Count);
         var editable = primary is not null && primary.End >= today ? Evaluate(goal, primary, today, activities, cancellationToken) : null;
         var next = NextEditable(goal, primary, today);
         return new(Info(goal, primary?.Key ?? GoalCalendar.Key(schedule, schedule.Start)), selectedEdition,
             history, count, historyPage, contributions.Skip((contributionPage - 1) * GoalDetail.PageSize).Take(GoalDetail.PageSize).ToArray(),
-            contributions.Length, contributionPage, editable, next, next.HasValue ? GoalCalendar.Definition(goal, next.Value) : null);
+            contributions.Count, contributionPage, editable, next, next.HasValue ? GoalCalendar.Definition(goal, next.Value) : null);
     }
 
     public async Task ValidateCreateAsync(CreateGoalRequest request, CancellationToken cancellationToken = default)
@@ -275,28 +275,33 @@ public sealed class GoalService(
             .Select(x => new ActivityRow(x.Id, x.OwnerId, x.Title, x.Sport, x.StartTimeUtc,
                 x.DistanceMeters, x.MovingTimeSeconds, x.ElevationGainMeters)).ToArrayAsync(cancellationToken);
 
-    private static Dictionary<Guid, LocalActivity[]> Localize(ActivityRow[] rows,
+    private static Dictionary<Guid, ActivityDay[]> Localize(ActivityRow[] rows,
         IReadOnlyDictionary<Guid, TimeZoneInfo> zones, CancellationToken cancellationToken)
     {
-        var local = new List<LocalActivity>(rows.Length);
+        // Preserve the activity order within each day and sum days newest first, just
+        // like the evidence page. All editions for an owner share this grouping.
+        var days = new Dictionary<(Guid Owner, DateOnly Date), ActivityDay>();
         foreach (var row in rows)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            local.Add(new(row, GoalCalendar.Today(row.StartTime, zones[row.OwnerId])));
+            var date = GoalCalendar.Today(row.StartTime, zones[row.OwnerId]);
+            var key = (row.OwnerId, date);
+            if (!days.TryGetValue(key, out var day)) days[key] = day = new(date, []);
+            day.Activities.Add(row);
         }
-        return local.GroupBy(x => x.Activity.OwnerId).ToDictionary(x => x.Key, x => x.ToArray());
+        return days.GroupBy(pair => pair.Key.Owner, pair => pair.Value)
+            .ToDictionary(group => group.Key, group => group.OrderByDescending(day => day.Date).ToArray());
     }
 
     private static GoalEdition Evaluate(PersonalGoal goal, GoalCalendar.Period period, DateOnly today,
-        LocalActivity[] activities, CancellationToken cancellationToken)
+        ActivityDay[] activities, CancellationToken cancellationToken, List<GoalContributionDay>? evidence = null)
     {
         var definition = GoalCalendar.Definition(goal, period.Key);
         if (!double.IsFinite(definition.Target) || definition.Target <= 0 ||
             (goal.Metric is GoalMetric.ActivityCount or GoalMetric.ActiveDays && definition.Target != Math.Truncate(definition.Target)) ||
             (definition.Sport.HasValue && !Enum.IsDefined(definition.Sport.Value)))
             throw new InvalidOperationException("This goal has an invalid stored definition. Its progress is unavailable.");
-        var contributions = Contribute(goal, period, activities, cancellationToken);
-        var actual = Sum(contributions.Select(x => x.Amount));
+        var actual = Total(activities, period, goal.Metric, definition.Sport, evidence, cancellationToken);
         var percentage = actual / definition.Target * 100;
         if (!double.IsFinite(percentage)) throw new InvalidOperationException("This goal's progress exceeds the supported numeric range.");
         var remaining = Math.Max(0, definition.Target - actual);
@@ -309,28 +314,34 @@ public sealed class GoalService(
             state == GoalPeriodState.Active && remainingDays > 0 ? remaining / remainingDays : null, completed, remainingDays);
     }
 
-    private static GoalContributionDay[] Contribute(PersonalGoal goal, GoalCalendar.Period period,
-        LocalActivity[] activities, CancellationToken cancellationToken)
+    private static double Total(ActivityDay[] days, GoalCalendar.Period period, GoalMetric metric, SportKind? sport,
+        List<GoalContributionDay>? evidence, CancellationToken cancellationToken)
     {
-        var definition = GoalCalendar.Definition(goal, period.Key);
-        var days = new Dictionary<DateOnly, List<GoalContribution>>();
-        foreach (var item in activities)
+        var total = 0d;
+        foreach (var day in days)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (item.Date < period.Start || item.Date > period.End ||
-                (definition.Sport.HasValue && item.Activity.Sport != definition.Sport)) continue;
-            if (!days.TryGetValue(item.Date, out var members)) days[item.Date] = members = [];
-            members.Add(new(item.Activity.Id, item.Activity.Title, item.Activity.Sport,
-                item.Activity.StartTime, Amount(item.Activity, goal.Metric)));
+            if (day.Date < period.Start) break;
+            if (day.Date > period.End) continue;
+            var daily = 0d;
+            var included = false;
+            List<GoalContribution>? members = evidence is null ? null : [];
+            foreach (var activity in day.Activities)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (sport.HasValue && activity.Sport != sport) continue;
+                included = true;
+                var amount = Amount(activity, metric);
+                daily = metric == GoalMetric.ActiveDays ? 1 : daily + amount;
+                members?.Add(new(activity.Id, activity.Title, activity.Sport, activity.StartTime, amount));
+            }
+            if (!included) continue;
+            total += daily;
+            evidence?.Add(new(day.Date, daily, members!.ToArray()));
         }
-        var result = new List<GoalContributionDay>();
-        foreach (var day in days.OrderByDescending(x => x.Key))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var members = day.Value.ToArray();
-            result.Add(new(day.Key, goal.Metric == GoalMetric.ActiveDays ? 1 : Sum(members.Select(x => x.Amount)), members));
-        }
-        return result.ToArray();
+        // All contributions are nonnegative, so any daily overflow also overflows the total.
+        if (!double.IsFinite(total)) throw new InvalidOperationException("The activity total exceeds the supported numeric range.");
+        return total;
     }
 
     private static double Amount(ActivityRow row, GoalMetric metric)
@@ -345,13 +356,6 @@ public sealed class GoalService(
         };
         if (!double.IsFinite(value) || value < 0) throw new InvalidOperationException("An activity summary has an invalid goal contribution.");
         return value;
-    }
-
-    private static double Sum(IEnumerable<double> values)
-    {
-        var total = values.Sum();
-        if (!double.IsFinite(total)) throw new InvalidOperationException("The activity total exceeds the supported numeric range.");
-        return total;
     }
 
     private static DateOnly? NextEditable(PersonalGoal goal, GoalCalendar.Period? primary, DateOnly today)

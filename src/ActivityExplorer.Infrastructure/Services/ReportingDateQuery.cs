@@ -44,15 +44,23 @@ internal static class ReportingDateQuery
         {
             var owners = group.Select(x => x.OwnerId).ToArray();
             Expression member = Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), [typeof(Guid)],
-                Expression.Constant(owners), Expression.Property(activity, ownerProperty));
+                Parameter(owners), Expression.Property(activity, ownerProperty));
             if (group.Key.FromUtc is { } from)
                 member = Expression.AndAlso(member, Expression.GreaterThanOrEqual(
-                    Expression.Property(activity, dateProperty), Expression.Constant(from)));
+                    Expression.Property(activity, dateProperty), Parameter(from)));
             if (group.Key.ToUtc is { } to)
                 member = Expression.AndAlso(member, Expression.LessThan(
-                    Expression.Property(activity, dateProperty), Expression.Constant(to)));
+                    Expression.Property(activity, dateProperty), Parameter(to)));
             predicate = Expression.OrElse(predicate, member);
         }
         return query.Where(Expression.Lambda<Func<T, bool>>(predicate, activity));
+    }
+
+    // Let EF bind each group's values as query parameters, just like captured locals
+    // in a Where lambda. Changing the date or profile then reuses the query shape.
+    private static Expression Parameter<T>(T value)
+    {
+        Expression<Func<T>> captured = () => value;
+        return captured.Body;
     }
 }

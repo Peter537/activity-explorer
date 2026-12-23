@@ -335,6 +335,15 @@ public sealed partial class BrowserRegressionTests
                 await page.ScreenshotAsync(new() { Path = Path.Combine(captureDirectory, $"range-overflow-{width}.png"), FullPage = true });
             }
             await AssertNoDocumentOverflowAsync(page, $"Activity range at {width}px");
+            // The map's ResizeObserver can finish after the sidebar animation.
+            // Verify that the canvas caught up before checking the next width.
+            await page.WaitForFunctionAsync("""
+                () => {
+                    const map = document.querySelector("#activity-map .detail-map");
+                    const canvas = map?.querySelector("canvas.maplibregl-canvas");
+                    return canvas && canvas.clientWidth === map.clientWidth && canvas.clientHeight === map.clientHeight;
+                }
+                """);
             if (width is 375 or 1280)
                 await page.ScreenshotAsync(new() { Path = Path.Combine(captureDirectory, $"range-{width}.png"), FullPage = true });
             if (width == 1280)
@@ -390,7 +399,8 @@ public sealed partial class BrowserRegressionTests
             db.AddRange(owner, dense, indoor, reset);
             await db.SaveChangesAsync();
         }
-        await new StatisticsService(new AttemptBrowserDbFactory(options)).RecomputeAsync(owner.Id);
+        using var statistics = new StatisticsService(new AttemptBrowserDbFactory(options));
+        await statistics.RecomputeAsync(owner.Id);
         return new(owner.Id, dense.Id, indoor.Id, reset.Id);
     }
 

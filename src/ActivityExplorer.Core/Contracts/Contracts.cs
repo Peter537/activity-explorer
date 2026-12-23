@@ -73,6 +73,7 @@ public interface IActivityQueryService
     Task<IReadOnlyDictionary<SportKind, int>> GetSportActivityCountsAsync(Guid? ownerId, CancellationToken cancellationToken = default);
     Task<ActivitySearchResult> SearchAsync(ActivityFilter filter, CancellationToken cancellationToken = default);
     Task<ActivityDetail?> GetAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<ActivityPreviewData?> GetPreviewAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default);
     Task<DashboardSummary> GetDashboardAsync(DashboardQuery query, CancellationToken cancellationToken = default);
     Task<TrainingCalendarSummary> GetTrainingCalendarAsync(TrainingCalendarQuery query, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Guid>> GetMatchingActivityIdsAsync(ActivityFilter filter, CancellationToken cancellationToken = default);

@@ -184,17 +184,22 @@ internal static partial class BestEffortCalculator
             var best = FindBest(streams, kind, target, cancellationToken);
             return best is null ? [] : [best];
         }
-        var queue = new PriorityQueue<(EffortWindow Window, AttemptStream Stream), (double Value, double Start, double Finish)>();
+        // Keep the ordering fields in the priority only. A long track can queue a window per sample.
+        var queue = new PriorityQueue<(AttemptStream Stream, double Coverage, double BeginSeconds, double FinishSeconds),
+            (double Score, double Start, double Finish)>();
+        double OrderValue(double value) => kind == RecordKind.DistanceEffort ? value : -value;
         var seen = new HashSet<(double Start, double Finish)>();
         void Enqueue(AttemptStream stream, double anchor, bool start)
         {
-            var window = stream.Window(anchor, start, target, kind);
-            if (window is null) return;
-            if (seen.Add((window.StartPosition, window.FinishPosition)))
-                queue.Enqueue((window, stream), Priority(window));
+            if (stream.Candidate(anchor, start, target, kind) is not { } candidate) return;
+            // Validate the original offset even for rejected windows. Mixed offsets near
+            // DateTimeOffset's limits can make a relative time unrepresentable.
+            _ = stream.Origin.AddSeconds(candidate.BeginSeconds);
+            _ = stream.Origin.AddSeconds(candidate.FinishSeconds);
+            if (seen.Add((candidate.StartPosition, candidate.FinishPosition)))
+                queue.Enqueue((stream, candidate.CoveragePercent, candidate.BeginSeconds, candidate.FinishSeconds),
+                    (OrderValue(candidate.Value), candidate.StartPosition, candidate.FinishPosition));
         }
-        (double, double, double) Priority(EffortWindow window) =>
-            (kind == RecordKind.DistanceEffort ? window.Value : -window.Value, window.StartPosition, window.FinishPosition);
 
         foreach (var stream in streams)
         {
@@ -207,21 +212,26 @@ internal static partial class BestEffortCalculator
                 Enqueue(stream, time, false);
             }
         }
-        var accepted = new SortedSet<EffortWindow>(Comparer<EffortWindow>.Create((left, right) => left.StartPosition.CompareTo(right.StartPosition)));
+        // Only source positions are needed for overlap checks. Construct boundaries
+        // and full windows for accepted attempts only.
+        var accepted = new SortedSet<(double Start, EffortWindow? Window)>(
+            Comparer<(double Start, EffortWindow? Window)>.Create((left, right) => left.Start.CompareTo(right.Start)));
         var results = new List<EffortWindow>();
-        while (queue.TryDequeue(out var candidate, out _))
+        while (queue.TryDequeue(out var entry, out var priority))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var window = candidate.Window;
-            var preceding = accepted.GetViewBetween(window with { StartPosition = double.NegativeInfinity }, window).Max;
-            if (preceding is not null && preceding.FinishPosition > window.StartPosition) continue;
-            var following = accepted.GetViewBetween(window, window with { StartPosition = double.PositiveInfinity }).Min;
-            if (following is not null && following.StartPosition < window.FinishPosition) continue;
-            accepted.Add(window);
+            var preceding = accepted.GetViewBetween((double.NegativeInfinity, null), (priority.Start, null)).Max.Window;
+            if (preceding is not null && preceding.FinishPosition > priority.Start) continue;
+            var following = accepted.GetViewBetween((priority.Start, null), (double.PositiveInfinity, null)).Min.Window;
+            if (following is not null && following.StartPosition < priority.Finish) continue;
+            var stream = entry.Stream;
+            var window = stream.Materialize(new EffortCandidate(OrderValue(priority.Score), entry.Coverage,
+                priority.Start, priority.Finish, entry.BeginSeconds, entry.FinishSeconds));
+            accepted.Add((window.StartPosition, window));
             results.Add(window);
             // Exact cut boundaries are new anchors: neither endpoint need coincide with a source sample.
-            Enqueue(candidate.Stream, window.StreamFinishSeconds, true);
-            Enqueue(candidate.Stream, window.StreamStartSeconds, false);
+            Enqueue(stream, window.StreamFinishSeconds, true);
+            Enqueue(stream, window.StreamStartSeconds, false);
         }
         return results;
     }
@@ -345,12 +355,6 @@ internal static partial class BestEffortCalculator
             if (ReferenceEquals(data, values) && powers is not null)
                 return data[index] + powers[index] * (time - Times[index]);
             return data[index] + (data[index + 1] - data[index]) * (time - Times[index]) / (Times[index + 1] - Times[index]);
-        }
-
-        public EffortWindow? Window(double anchor, bool start, double target, RecordKind kind)
-        {
-            var candidate = Candidate(anchor, start, target, kind);
-            return candidate is { } value ? Materialize(value) : null;
         }
 
         public EffortWindow Materialize(EffortCandidate candidate) => new(candidate.Value, candidate.CoveragePercent,

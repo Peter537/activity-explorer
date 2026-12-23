@@ -133,6 +133,17 @@ public sealed class RecordAttemptTests
     }
 
     [Fact]
+    public void Multiple_attempts_validate_mixed_offsets_before_rejecting_overlaps()
+    {
+        var start = new DateTimeOffset(9999, 12, 31, 23, 59, 54, TimeSpan.FromHours(1));
+        var points = Enumerable.Range(0, 7).Select(i => Point(i, i * 5, 200) with
+        {
+            Timestamp = i == 0 ? start : start.ToUniversalTime().AddSeconds(i)
+        }).ToArray();
+        Assert.Throws<ArgumentOutOfRangeException>(() => Calculate(points, RecordKind.PowerCurve, 5));
+    }
+
+    [Fact]
     public void Many_short_attempts_are_deterministic_and_finish_without_quadratic_rescans()
     {
         var points = Enumerable.Range(0, 100_001).Select(index => Point(index, index * 5, 200)).ToArray();

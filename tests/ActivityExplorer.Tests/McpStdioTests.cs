@@ -97,7 +97,12 @@ public sealed class McpStdioTests
 
     private static Dictionary<string, string?> ChildEnvironment(string dataRoot)
     {
-        var environment = new Dictionary<string, string?> { ["ACTIVITY_EXPLORER_DATA"] = dataRoot, ["DOTNET_NOLOGO"] = "1" };
+        var environment = new Dictionary<string, string?>
+        {
+            ["ACTIVITY_EXPLORER_DATA"] = dataRoot,
+            ["DOTNET_NOLOGO"] = "1",
+            ["DOTNET_ADD_GLOBAL_TOOLS_TO_PATH"] = "0"
+        };
         foreach (var name in new[] { "PATH", "SystemRoot", "TEMP", "TMP", "DOTNET_ROOT", "USERPROFILE", "LOCALAPPDATA" })
             if (Environment.GetEnvironmentVariable(name) is { } value) environment[name] = value;
         return environment;

@@ -16,6 +16,46 @@ namespace ActivityExplorer.Tests;
 
 public sealed partial class GoalServiceTests
 {
+    [Fact]
+    public async Task Goal_totals_preserve_daily_rounding_and_newest_day_first_summation()
+    {
+        await using var setup = await Setup.CreateAsync("2026-10-10T12:00:00Z");
+        var owner = await setup.Profiles.CreateAsync("Daily totals");
+        var id = await setup.Goals.CreateAsync(new(owner,
+            new(GoalMetric.Distance, GoalRecurrence.Monthly, new(2026, 10, 1), null), new("October", null, 5000)));
+        await setup.SeedAsync(Row(owner, "2026-10-01T10:00:00Z", 1e16, 0, 0),
+            Row(owner, "2026-10-02T10:00:00Z", 1, 0, 0), Row(owner, "2026-10-03T10:00:00Z", 1, 0, 0));
+        var detail = Assert.IsType<GoalDetail>(await setup.Goals.GetDetailAsync(id));
+        var expected = detail.Contributions.Sum(day => day.Amount);
+        Assert.Equal(1e16 + 2, expected);
+        Assert.Equal(expected, detail.Edition!.Actual);
+        Assert.Equal(expected, Assert.Single(await setup.Goals.ListAsync(owner)).Edition!.Actual);
+    }
+
+    [Fact]
+    public async Task Goal_list_and_detail_read_committed_data_while_a_writer_is_active()
+    {
+        await using var setup = await Setup.CreateAsync("2026-10-10T12:00:00Z");
+        var owner = await setup.Profiles.CreateAsync("Concurrent goal reader");
+        var goal = await setup.Goals.CreateAsync(new(owner,
+            new(GoalMetric.Distance, GoalRecurrence.Monthly, new(2026, 10, 1), null), new("October", null, 5000)));
+        await using var db = await setup.Factory.CreateDbContextAsync();
+        await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL");
+        var connection = new SqliteConnectionStringBuilder(db.Database.GetConnectionString()) { DefaultTimeout = 1, Pooling = false };
+        var factory = new Factory(new DbContextOptionsBuilder<ExplorerDbContext>().UseSqlite(connection.ToString()).Options);
+        using var ownerLock = new OwnerMutationLock();
+        var reader = new GoalService(factory, ownerLock, setup.Clock);
+        await using var writer = await db.Database.BeginTransactionAsync();
+        db.Activities.Add(Row(owner, "2026-10-02T12:00:00Z", 1200, 100, 10));
+        await db.SaveChangesAsync();
+
+        Assert.Equal(0, Assert.Single(await reader.ListAsync(owner)).Edition!.Actual);
+        Assert.Equal(0, (await reader.GetDetailAsync(goal))!.Edition!.Actual);
+        await writer.CommitAsync();
+        Assert.Equal(1200, Assert.Single(await reader.ListAsync(owner)).Edition!.Actual);
+        Assert.Equal(1200, (await reader.GetDetailAsync(goal))!.Edition!.Actual);
+    }
+
     [Theory]
     [InlineData(GoalMetric.Distance, null, 10000)]
     [InlineData(GoalMetric.MovingTime, null, 210)]

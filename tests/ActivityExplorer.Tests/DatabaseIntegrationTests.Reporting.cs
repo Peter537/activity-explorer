@@ -7,12 +7,48 @@ using ActivityExplorer.Infrastructure.Services;
 using ActivityExplorer.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ActivityExplorer.Tests;
 
 public sealed partial class DatabaseIntegrationTests
 {
+    [Fact]
+    public async Task Reporting_reuses_query_shapes_without_sharing_profiles_or_period_values()
+    {
+        var setup = await DatabaseSetup.CreateAsync();
+        var first = await setup.SeedOwnerAsync("First");
+        var second = await setup.SeedOwnerAsync("Second");
+        var today = new DateOnly(2026, 10, 8);
+        var tomorrow = today.AddDays(1);
+        var noon = ReportingInstant("2026-10-08T12:00:00Z");
+        var a = ReportingActivity(first, noon, 1);
+        var b = ReportingActivity(second, noon, 2);
+        var c = ReportingActivity(second, noon.AddDays(1), 3);
+        await using var db = await setup.Factory.CreateDbContextAsync();
+        db.Activities.AddRange(a, b, c);
+        await db.SaveChangesAsync();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var compilations = 0;
+        var factory = new TestDbFactory(new DbContextOptionsBuilder<ExplorerDbContext>()
+            .UseSqlite(db.Database.GetConnectionString()!)
+            .UseMemoryCache(cache)
+            .LogTo(_ => compilations++, [CoreEventId.QueryCompilationStarting])
+            .Options);
+        var service = ReportingService(setup, factory: factory);
+
+        Assert.Equal(a.Id, Assert.Single((await service.SearchAsync(new(first, From: today, To: today))).Items).Id);
+        var warm = compilations;
+        Assert.True(warm > 0);
+        Assert.Equal(b.Id, Assert.Single((await service.SearchAsync(new(second, From: today, To: today))).Items).Id);
+        Assert.Equal(c.Id, Assert.Single((await service.SearchAsync(new(second, From: tomorrow, To: tomorrow))).Items).Id);
+        Assert.Equal(warm, compilations);
+        Assert.Empty((await service.SearchAsync(new(first, From: tomorrow, To: tomorrow))).Items);
+        Assert.Equal(2, (await service.SearchAsync(new(From: today, To: today))).Total);
+        Assert.Equal(3, (await service.SearchAsync(new(From: today, To: tomorrow))).Total);
+    }
+
     [Fact]
     public async Task Reporting_totals_cover_all_matches_for_combined_filters_independent_of_sort_and_page()
     {

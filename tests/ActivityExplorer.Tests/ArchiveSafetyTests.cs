@@ -9,6 +9,30 @@ namespace ActivityExplorer.Tests;
 public sealed class ArchiveSafetyTests
 {
     [Fact]
+    public async Task Extracting_different_sized_entries_preserves_exact_bytes_across_buffer_boundaries()
+    {
+        var directory = TestSupport.NewDirectory();
+        var path = Path.Combine(directory, "mixed.zip");
+        var random = new Random(5372026);
+        var entries = new[] { new byte[280_123], new byte[17], Array.Empty<byte>(), new byte[131_072] };
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            for (var index = 0; index < entries.Length; index++)
+            {
+                random.NextBytes(entries[index]);
+                using var output = zip.CreateEntry($"{index}.fit").Open();
+                output.Write(entries[index]);
+            }
+        }
+        var importer = CreateImporter(Path.Combine(directory, "data"));
+        using var plan = await importer.OpenAsync(path, SourceKind.GarminArchive, false, CancellationToken.None);
+        var root = Assert.Single(Directory.EnumerateDirectories(directory, "expanded-*"));
+        Assert.Equal(entries.Length, plan.EntryCount);
+        for (var index = 0; index < entries.Length; index++)
+            Assert.Equal(entries[index], await File.ReadAllBytesAsync(Path.Combine(root, $"{index}.fit")));
+    }
+
+    [Fact]
     public async Task Temporarily_unreadable_extracted_member_stays_retryable()
     {
         TestSupport.RequireWindows();

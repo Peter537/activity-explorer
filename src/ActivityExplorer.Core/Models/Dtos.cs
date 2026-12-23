@@ -55,6 +55,9 @@ public sealed record ActivitySummary(
     public long MutationVersion { get; init; }
 }
 
+public sealed record ActivityPreviewData(
+    Guid OwnerId, string? GearName, double? AverageSpeed, double? AverageHeartRate, IReadOnlyList<TrackPoint> Points);
+
 public sealed record ActivityDetail(
     ActivitySummary Summary, string? Description, string? GearName, double ElapsedSeconds, double? Calories,
     double? AverageSpeed, double? MaxSpeed, double? AverageHeartRate, double? MaxHeartRate,

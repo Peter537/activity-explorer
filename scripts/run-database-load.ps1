@@ -60,6 +60,7 @@ try {
         $start.RedirectStandardError = $true
         foreach ($argument in @('exec', $dll, '--filter-class', 'ActivityExplorer.Tests.DatabaseLoadTests', '--results-directory', $runDir)) { $start.ArgumentList.Add($argument) }
         $start.Environment['AE_DATABASE_LOAD_CONFIG'] = $configFile
+        $start.Environment['DOTNET_ADD_GLOBAL_TOOLS_TO_PATH'] = '0'
         $start.Environment['DOTNET_CLI_TELEMETRY_OPTOUT'] = '1'
         $process = [Diagnostics.Process]::Start($start)
         $stdout = $process.StandardOutput.ReadToEndAsync()

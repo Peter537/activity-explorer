@@ -12,14 +12,7 @@ internal static partial class BestEffortCalculator
         SportKind sport)
     {
         if (targetMeters <= 0) return null;
-        double? bestSeconds = null;
-        VisitDistanceSegments(
-            input,
-            sport,
-            sport == SportKind.Rowing
-                ? DistanceEligibility.AllowRecordedDistanceWithoutGps
-                : DistanceEligibility.RequireGps,
-            segment => EvaluateDistanceSegment(segment, targetMeters, ref bestSeconds));
+        var bestSeconds = BestDistances(input, sport, [targetMeters], timed: false)[0];
         return bestSeconds.HasValue ? new EffortResult(bestSeconds.Value, 100) : null;
     }
 
@@ -30,13 +23,37 @@ internal static partial class BestEffortCalculator
     {
         if (targetSeconds <= 0 || !double.IsFinite(targetSeconds)) return null;
 
-        double? bestMeters = null;
-        VisitDistanceSegments(
-            input,
-            sport,
-            DistanceEligibility.AllowRecordedDistanceWithoutGps,
-            segment => EvaluateTimedDistanceSegment(segment, targetSeconds, ref bestMeters));
+        var bestMeters = BestDistances(input, sport, [targetSeconds], timed: true)[0];
         return bestMeters.HasValue ? new EffortResult(bestMeters.Value, 100) : null;
+    }
+
+    // Keep each target's traversal and tie order, sharing only segment preparation.
+    internal static double?[] BestDistances(IReadOnlyList<TrackPoint> input, SportKind sport,
+        double[] targets, bool timed, List<DistanceSample>? buffer = null,
+        CancellationToken cancellationToken = default)
+    {
+        var best = new double?[targets.Length];
+        var eligibility = timed || sport == SportKind.Rowing
+            ? DistanceEligibility.AllowRecordedDistanceWithoutGps : DistanceEligibility.RequireGps;
+        VisitDistanceSegments(input, sport, eligibility, segment =>
+        {
+            if (segment.Count < 2) return;
+            var cumulative = new double[segment.Count];
+            var times = new double[segment.Count];
+            var firstTimestamp = segment[0].Timestamp;
+            for (var index = 1; index < segment.Count; index++)
+            {
+                cumulative[index] = segment[index].CumulativeMeters;
+                times[index] = (segment[index].Timestamp - firstTimestamp).TotalSeconds;
+            }
+            for (var i = 0; i < targets.Length; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (timed) EvaluateTimedDistanceSegment(cumulative, times, targets[i], ref best[i]);
+                else EvaluateDistanceSegment(cumulative, times, targets[i], ref best[i]);
+            }
+        }, buffer);
+        return best;
     }
 
     public static EffortResult? BestPower(
@@ -46,10 +63,16 @@ internal static partial class BestEffortCalculator
         double maximumGapSeconds = 5)
     {
         if (targetSeconds <= 0 || minimumCoverage is <= 0 or > 1) return null;
-        var points = input.Where(point => point.Timestamp.HasValue && point.PowerWatts.HasValue).ToArray();
-        if (points.Length < 2) return null;
+        return BestPowers(input, [targetSeconds], minimumCoverage, maximumGapSeconds)[0];
+    }
 
-        EffortResult? best = null;
+    internal static EffortResult?[] BestPowers(IReadOnlyList<TrackPoint> input, double[] targets,
+        double minimumCoverage = 0.98, double maximumGapSeconds = 5, CancellationToken cancellationToken = default)
+    {
+        var best = new EffortResult?[targets.Length];
+        var points = input.Where(point => point.Timestamp.HasValue && point.PowerWatts.HasValue).ToArray();
+        if (points.Length < 2) return best;
+
         var segmentStart = 0;
         for (var index = 1; index <= points.Length; index++)
         {
@@ -61,7 +84,7 @@ internal static partial class BestEffortCalculator
             }
 
             if (!endsSegment) continue;
-            EvaluatePowerSegment(points, segmentStart, index, targetSeconds, minimumCoverage, ref best);
+            EvaluatePowerSegment(points, segmentStart, index, targets, minimumCoverage, best, cancellationToken);
             segmentStart = index;
         }
 
@@ -69,21 +92,11 @@ internal static partial class BestEffortCalculator
     }
 
     private static void EvaluateDistanceSegment(
-        IReadOnlyList<DistanceSample> points,
+        double[] cumulative, double[] times,
         double targetMeters,
         ref double? bestSeconds)
     {
-        var count = points.Count;
-        if (count < 2) return;
-
-        var cumulative = new double[count];
-        var times = new double[count];
-        var firstTimestamp = points[0].Timestamp;
-        for (var index = 1; index < count; index++)
-        {
-            cumulative[index] = points[index].CumulativeMeters;
-            times[index] = (points[index].Timestamp - firstTimestamp).TotalSeconds;
-        }
+        var count = times.Length;
         if (cumulative[^1] < targetMeters) return;
 
         var finishIndex = 1;
@@ -119,21 +132,11 @@ internal static partial class BestEffortCalculator
     }
 
     private static void EvaluateTimedDistanceSegment(
-        IReadOnlyList<DistanceSample> points,
+        double[] cumulative, double[] times,
         double targetSeconds,
         ref double? bestMeters)
     {
-        var count = points.Count;
-        if (count < 2) return;
-
-        var cumulative = new double[count];
-        var times = new double[count];
-        var firstTimestamp = points[0].Timestamp;
-        for (var index = 1; index < count; index++)
-        {
-            cumulative[index] = points[index].CumulativeMeters;
-            times[index] = (points[index].Timestamp - firstTimestamp).TotalSeconds;
-        }
+        var count = times.Length;
         if (times[^1] < targetSeconds) return;
 
         var finishEdge = 0;
@@ -181,9 +184,10 @@ internal static partial class BestEffortCalculator
         IReadOnlyList<TrackPoint> input,
         SportKind sport,
         DistanceEligibility eligibility,
-        Action<IReadOnlyList<DistanceSample>> visitor)
+        Action<IReadOnlyList<DistanceSample>> visitor, List<DistanceSample>? buffer = null)
     {
-        var segment = new List<DistanceSample>();
+        var segment = buffer ?? [];
+        segment.Clear();
         TrackPoint? previous = null;
 
         for (var sourceIndex = 0; sourceIndex < input.Count; sourceIndex++)
@@ -279,7 +283,7 @@ internal static partial class BestEffortCalculator
         return kilometersPerHour / 3.6;
     }
 
-    private readonly record struct DistanceSample(DateTimeOffset Timestamp, double CumulativeMeters, int Position);
+    internal readonly record struct DistanceSample(DateTimeOffset Timestamp, double CumulativeMeters, int Position);
     private enum DistanceEligibility
     {
         RequireGps,
@@ -290,9 +294,10 @@ internal static partial class BestEffortCalculator
         IReadOnlyList<TrackPoint> points,
         int start,
         int endExclusive,
-        double targetSeconds,
+        double[] targets,
         double minimumCoverage,
-        ref EffortResult? best)
+        EffortResult?[] best,
+        CancellationToken cancellationToken)
     {
         var count = endExclusive - start;
         if (count < 2) return;
@@ -308,6 +313,17 @@ internal static partial class BestEffortCalculator
             if (index > 0)
                 energy[index] = energy[index - 1] + powers[index - 1] * (times[index] - times[index - 1]);
         }
+        for (var i = 0; i < targets.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EvaluatePowerTarget(times, powers, energy, targets[i], minimumCoverage, ref best[i]);
+        }
+    }
+
+    private static void EvaluatePowerTarget(double[] times, double[] powers, double[] energy,
+        double targetSeconds, double minimumCoverage, ref EffortResult? best)
+    {
+        var count = times.Length;
         if (times[^1] < targetSeconds * minimumCoverage) return;
 
         var finishIndex = 0;

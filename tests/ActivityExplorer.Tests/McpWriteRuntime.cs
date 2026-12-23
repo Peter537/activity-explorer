@@ -64,6 +64,7 @@ internal sealed class McpWriteRuntime(McpFixture fixture) : IAsyncDisposable
         };
         start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "ActivityExplorer.Web.dll"));
         start.Environment["ACTIVITY_EXPLORER_DATA"] = Fixture.DirectoryPath;
+        start.Environment["DOTNET_ADD_GLOBAL_TOOLS_TO_PATH"] = "0";
         start.Environment["Urls"] = "http://127.0.0.1:0";
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
         start.Environment["McpWrites__Enabled"] = "true";
@@ -146,6 +147,7 @@ internal sealed class McpStdioProcess(McpFixture fixture) : IAsyncDisposable
             "--Mcp:AllowedWriteProfileIds:0", fixture.Owner.ToString(), .. serverOptions];
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         start.Environment.Clear();
+        start.Environment["DOTNET_ADD_GLOBAL_TOOLS_TO_PATH"] = "0";
         foreach (var name in new[] { "PATH", "SystemRoot", "TEMP", "TMP", "DOTNET_ROOT", "USERPROFILE", "LOCALAPPDATA" })
             if (Environment.GetEnvironmentVariable(name) is { } value) start.Environment[name] = value;
         start.Environment["ACTIVITY_EXPLORER_DATA"] = fixture.DirectoryPath;

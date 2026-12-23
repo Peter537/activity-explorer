@@ -326,6 +326,7 @@ else
     }
     private async Task LoadActivityAsync(bool force)
     {
+        if (_disposed) return;
         if (!force && _loaded && _loadedId == Id)
         {
             await ApplyRangeQueryAsync();
@@ -482,7 +483,11 @@ else
             ChangeRange(new(ActivityRangeBoundary.FromPosition(_activity.Points, 0)!, ActivityRangeBoundary.FromPosition(_activity.Points, _activity.Points.Count - 1)!));
     }
 
-    private void ChangeRange(ActivityRange range) => Navigation.NavigateTo(ActivityRangeUrl.Build(Id, range, _activity?.StreamFingerprint, _axis, _overlappingSections ? _sectionId : null));
+    private void ChangeRange(ActivityRange range)
+    {
+        if (_disposed) return;
+        Navigation.NavigateTo(ActivityRangeUrl.Build(Id, range, _activity?.StreamFingerprint, _axis, _overlappingSections ? _sectionId : null));
+    }
     private void ClearRange()
     {
         _selectingRange = false;
@@ -722,5 +727,11 @@ else
         _mutationLifetime.Dispose();
         _loadCancellation?.Cancel();
         _rangeCancellation?.Cancel();
+        // The last page can survive until another navigation. Release its large
+        // recording and projections without modifying lists still used by a reader.
+        _activity = null;
+        _fullMapProjection = null;
+        _rangeAnalysis = null;
+        _sections = [];
     }
 }

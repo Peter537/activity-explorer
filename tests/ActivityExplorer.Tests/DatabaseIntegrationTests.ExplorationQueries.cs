@@ -69,6 +69,8 @@ public sealed partial class DatabaseIntegrationTests
         capture.Commands.Clear();
         var legacy = await service.GetAsync(query);
         Assert.Equal(System.Text.Json.JsonSerializer.Serialize(result), System.Text.Json.JsonSerializer.Serialize(legacy));
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(contributors),
+            System.Text.Json.JsonSerializer.Serialize(await service.GetCellAsync(query, 100, 2)));
         Assert.DoesNotContain(capture.Commands, command => command.Sql.Contains("INDEXED BY \"IX_ActivityExplorationIndexes_ReadCover\"", StringComparison.Ordinal));
     }
 
@@ -110,6 +112,14 @@ public sealed partial class DatabaseIntegrationTests
         Assert.Equal(11, result.Months.Count(month => month.NewCells == 0));
         Assert.Equal(new DateOnly(2026, 10, 9), result.Periods.Single(period => period.OwnerId == east).From);
         Assert.Equal(new DateOnly(2026, 10, 8), result.Periods.Single(period => period.OwnerId == west).From);
+        foreach (var cell in result.Cells.Items)
+        {
+            var detail = await service.GetCellAsync(query, cell.CellId);
+            Assert.Equal(cell, detail!.Cell);
+            Assert.Equal(cell.ActivityCount, detail.Activities.Total);
+            var fresh = await service.GetCellAsync(query with { NewOnly = true }, cell.CellId);
+            Assert.Equal(cell.IsNew, fresh is not null);
+        }
     }
 
     [Theory]
@@ -256,12 +266,14 @@ public sealed partial class DatabaseIntegrationTests
         Assert.Equal(new ExplorationIndexStatus(2, 1, 1), missing.Index);
         Assert.Null(missing.Summary);
         Assert.Empty(missing.Cells.Items);
+        Assert.Null(await service.GetCellAsync(query, 1));
         await using (var db = await setup.Factory.CreateDbContextAsync())
         {
             db.ActivityExplorationIndexes.Add(new() { ActivityId = old.Id, InputVersion = old.ExplorationInputVersion, ComputationVersion = ExplorationIndexService.ComputationVersion });
             await db.SaveChangesAsync();
         }
         Assert.True((await service.GetAsync(query)).Index.IsComplete);
+        Assert.NotNull(await service.GetCellAsync(query, 1));
         await using (var db = await setup.Factory.CreateDbContextAsync())
         {
             (await db.Activities.SingleAsync(activity => activity.Id == old.Id)).ExplorationInputVersion++;
@@ -271,6 +283,7 @@ public sealed partial class DatabaseIntegrationTests
         Assert.False(viewport.Index.IsComplete);
         Assert.Null(viewport.Summary);
         Assert.Empty(viewport.Cells);
+        Assert.Null(await service.GetCellAsync(query, 1));
         await using (var db = await setup.Factory.CreateDbContextAsync())
         {
             (await db.ActivityExplorationIndexes.SingleAsync(index => index.ActivityId == old.Id)).InputVersion++;
@@ -278,6 +291,7 @@ public sealed partial class DatabaseIntegrationTests
             await db.SaveChangesAsync();
         }
         Assert.False((await service.GetAsync(query)).Index.IsComplete);
+        Assert.Null(await service.GetCellAsync(query, 1));
     }
 
     [Fact]

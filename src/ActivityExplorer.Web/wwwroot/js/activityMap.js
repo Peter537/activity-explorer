@@ -7,7 +7,6 @@ window.activityExplorerMap = (() => {
         { name: "segments", option: "segmentUrl", kind: "segment", label: "Segment", color: "#d06a35", width: 5 }
     ];
     const viewportPageSize = 20;
-    const mapLibrePromise = import("/vendor/maplibre-gl.mjs");
     const blankStyle = () => ({
         version: 8,
         sources: {},
@@ -674,12 +673,15 @@ window.activityExplorerMap = (() => {
     }
 
     async function create(id, options, dotnet) {
-        const maplibregl = await mapLibrePromise;
+        const maplibregl = await import("/vendor/maplibre-gl.mjs");
         if (!document.getElementById(id)) return;
         const camera = readCamera(options.cameraStorageKey);
         const map = new maplibregl.Map({
             container: id,
             style: options.blankBaseMap ? blankStyle() : options.styleUrl,
+            // The local activity style has no symbol layers to fade after a
+            // camera move. Leave label placement alone on street maps.
+            ...(options.blankBaseMap && options.activityTrack ? { fadeDuration: 0 } : {}),
             center: camera?.center || [10, 50], zoom: camera?.zoom ?? 3,
             bearing: camera?.bearing ?? 0, pitch: camera?.pitch ?? 0,
             attributionControl: false
@@ -736,8 +738,19 @@ window.activityExplorerMap = (() => {
                 });
             }
         });
-        map.on("movestart", () => { entry.request?.abort(); entry.linePopup?.remove(); });
-        map.on("moveend", () => { rememberCamera(entry); refresh(entry); });
+        // A projected activity already contains the full track. Camera movement
+        // changes its rendering, but only viewport layers need fresh data.
+        const needsViewportRefresh = () => !options.activityTrack || options.editable ||
+            options.explorationUrl || options.reportLoadStatus || options.viewportListId ||
+            lineLayers.some(layer => options[layer.option]);
+        map.on("movestart", () => {
+            if (needsViewportRefresh()) entry.request?.abort();
+            entry.linePopup?.remove();
+        });
+        map.on("moveend", () => {
+            rememberCamera(entry);
+            if (needsViewportRefresh()) refresh(entry);
+        });
         map.on("error", event => {
             if (!entry.fallback && event?.error) {
                 entry.fallback = true;

@@ -49,7 +49,7 @@
     [Parameter] public DateTimeOffset LocalStart { get; set; }
     [Parameter] public bool Sheet { get; set; }
     private readonly CancellationTokenSource _lifetime = new();
-    private ActivityDetail? _detail;
+    private ActivityPreviewData? _detail;
     private bool _error;
 
     // Keyed by activity and mutation version, so changing the selection cancels the previous read.
@@ -59,8 +59,8 @@
         _error = false;
         try
         {
-            var detail = await Activities.GetAsync(Item.Id, _lifetime.Token);
-            if (detail?.Summary.OwnerId == Item.OwnerId) _detail = detail;
+            var detail = await Activities.GetPreviewAsync(Item.OwnerId, Item.Id, _lifetime.Token);
+            if (detail?.OwnerId == Item.OwnerId) _detail = detail;
             else _error = true;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }

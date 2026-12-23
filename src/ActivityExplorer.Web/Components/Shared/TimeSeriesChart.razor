@@ -99,7 +99,6 @@
     private readonly string _chartIdentity = Guid.NewGuid().ToString("N");
     private DotNetObjectReference<TimeSeriesChart>? _rangeReference;
     private IReadOnlyList<ChartRangeSample> _rangeSamples = [];
-    private IReadOnlyList<ChartRangeSample> _axisSamples = [];
     private IReadOnlyList<ChartRangeSample> _previewSamples = [];
     private IReadOnlyList<string> _selectionSegments = [];
     private IReadOnlyList<ChartRangeSample> _selectionEndpoints = [];
@@ -131,27 +130,36 @@
             _segments = [];
             _axisTicks = [];
         }
+        _selectionSegments = [];
+        _selectionEndpoints = [];
+        _previewSamples = [];
+        if (!RangeSelectionEnabled && Selection is null)
+        {
+            _rangePoints = null;
+            _rangeSamples = [];
+            return;
+        }
         if (!ReferenceEquals(_rangePoints, Points) || _rangeAxis != Axis)
         {
             _rangeSamples = ChartSeriesBuilder.BuildRangeSamples(Points, Selector, Axis);
-            _axisSamples = ChartSeriesBuilder.BuildRangeSamples(Points, _ => 0, Axis);
             _rangePoints = Points;
             _rangeAxis = Axis;
             _rangeBindingDirty = true;
         }
-        var retained = _series.Samples.Select(sample => sample.SourceIndex).ToHashSet();
-        var preview = new List<ChartRangeSample>();
-        var startsNew = true;
-        foreach (var sample in _rangeSamples)
+        if (RangeSelectionEnabled)
         {
-            startsNew |= sample.StartsNewSegment;
-            if (!retained.Contains((int)sample.SourcePosition)) continue;
-            preview.Add(sample with { StartsNewSegment = startsNew });
-            startsNew = false;
+            var retained = _series.Samples.Select(sample => sample.SourceIndex).ToHashSet();
+            var preview = new List<ChartRangeSample>();
+            var startsNew = true;
+            foreach (var sample in _rangeSamples)
+            {
+                startsNew |= sample.StartsNewSegment;
+                if (!retained.Contains((int)sample.SourcePosition)) continue;
+                preview.Add(sample with { StartsNewSegment = startsNew });
+                startsNew = false;
+            }
+            _previewSamples = preview;
         }
-        _previewSamples = preview;
-        _selectionSegments = [];
-        _selectionEndpoints = [];
         if (Selection is not null)
         {
             var start = Selection.Start.UpperIndex - Selection.Start.LowerIndex > 1
@@ -205,7 +213,8 @@
     [JSInvokable]
     public double[][] GetRangeAxis(string streamIdentity, int axis) =>
         streamIdentity == (RangeStreamIdentity ?? _chartIdentity) && axis == (int)Axis
-            ? _axisSamples.Select(sample => new[] { sample.SourcePosition, CoordinateX(sample.X), sample.StartsNewSegment ? 1d : 0d }).ToArray()
+            ? ChartSeriesBuilder.BuildRangeSamples(Points, _ => 0, Axis)
+                .Select(sample => new[] { sample.SourcePosition, CoordinateX(sample.X), sample.StartsNewSegment ? 1d : 0d }).ToArray()
             : [];
 
     [JSInvokable]

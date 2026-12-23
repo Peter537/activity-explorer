@@ -16,6 +16,39 @@ namespace ActivityExplorer.Tests;
 public sealed partial class DatabaseIntegrationTests
 {
     [Fact]
+    public async Task Activity_preview_reads_only_the_requested_profile_and_matches_detail()
+    {
+        var setup = await DatabaseSetup.CreateAsync();
+        var owner = await setup.SeedOwnerAsync("Preview");
+        var other = await setup.SeedOwnerAsync("Other");
+        var id = await setup.SeedActivityAsync(owner, "Trip", SportKind.Cycling);
+        var storage = CreateStorageServices(setup);
+        var service = new ActivityQueryService(
+            setup.Factory, new StatisticsService(setup.Factory), new SegmentService(setup.Factory, new SegmentMatcher(), storage.OwnerLock),
+            storage.Originals, storage.FileOperations, storage.OwnerLock, NullLogger<ActivityQueryService>.Instance);
+        await using var db = await setup.Factory.CreateDbContextAsync();
+        var activity = await db.Activities.Include(x => x.Stream).SingleAsync();
+        activity.GearName = "Road bike";
+        activity.AverageSpeedMetersPerSecond = 4;
+        activity.AverageHeartRate = 132;
+        await db.SaveChangesAsync();
+
+        var detail = (await service.GetAsync(id))!;
+        var preview = (await service.GetPreviewAsync(owner, id))!;
+        Assert.Equal(owner, preview.OwnerId);
+        Assert.Equal(detail.GearName, preview.GearName);
+        Assert.Equal(detail.AverageSpeed, preview.AverageSpeed);
+        Assert.Equal(detail.AverageHeartRate, preview.AverageHeartRate);
+        Assert.Equal(detail.Points, preview.Points);
+        Assert.Null(await service.GetPreviewAsync(other, id));
+        Assert.Null(await service.GetPreviewAsync(owner, Guid.NewGuid()));
+
+        db.Remove(activity.Stream!);
+        await db.SaveChangesAsync();
+        Assert.Empty((await service.GetPreviewAsync(owner, id))!.Points);
+    }
+
+    [Fact]
     public async Task Sport_activity_counts_include_uncalculated_activities_and_respect_profiles()
     {
         var setup = await DatabaseSetup.CreateAsync();

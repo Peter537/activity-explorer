@@ -90,6 +90,17 @@ public sealed partial class BrowserRegressionTests
             Assert.Equal(0.38, await page.EvaluateAsync<double>("testMaps['range-map'].getPaintProperty('inline', 'line-opacity')"));
             Assert.Equal(0, await page.EvaluateAsync<int>("testFits"));
             Assert.Equal(0, await page.EvaluateAsync<int>("testTrackUpdates"));
+            await page.EvaluateAsync("""
+                async () => {
+                    const map = testMaps["range-map"];
+                    const ready = new Promise(resolve => map.once("idle", resolve));
+                    map.panBy([24, 0], { duration: 0 });
+                    await ready;
+                }
+                """).WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+            Assert.Equal(0, await page.EvaluateAsync<int>("testTrackUpdates"));
+            Assert.Equal(2, await page.EvaluateAsync<int>("testMaps['range-map'].getSource('inline').serialize().data.features.length"));
+            Assert.Equal(FractionalMapSourcePositions, await page.EvaluateAsync<double[]>("testMaps['range-map'].getSource('selection-endpoints').serialize().data.features.map(feature => feature.properties.sourcePosition)"));
             await page.EvaluateAsync("document.getElementById('range-map-inspection').dispatchEvent(new CustomEvent('activity-explorer:segment-inspection', { detail: { sourceIndex: 3 } }))");
             await page.WaitForFunctionAsync("() => testMaps['range-map'].getSource('inspection-point').serialize().data.features.length === 1");
             Assert.Equal(10.03, await page.EvaluateAsync<double>("testMaps['range-map'].getSource('inspection-point').serialize().data.features[0].geometry.coordinates[0]"));
@@ -105,6 +116,16 @@ public sealed partial class BrowserRegressionTests
             await page.WaitForFunctionAsync("() => testMaps['legacy-map'].getSource('selected-effort').serialize().data.geometry.coordinates.length === 4");
             Assert.Equal(10, await page.EvaluateAsync<double>("testMaps['legacy-map'].getSource('selection-endpoints').serialize().data.features[0].geometry.coordinates[0]"));
             Assert.Equal(0, await page.EvaluateAsync<int>("testFits"));
+            // Index 2 was a gap on the previous track. Index 3 is absent on its replacement.
+            await page.EvaluateAsync("""
+                () => activityExplorerMap.updateActivity('range-map', { runs: [[
+                    { sourcePosition: 2, longitude: 10.02, latitude: 55 },
+                    { sourcePosition: 4, longitude: 10.04, latitude: 55 }
+                ]] }, null)
+                """);
+            await page.WaitForFunctionAsync("() => testMaps['range-map'].getSource('inspection-point').serialize().data.features[0]?.geometry.coordinates[0] === 10.02");
+            await page.EvaluateAsync("document.getElementById('range-map-inspection').dispatchEvent(new CustomEvent('activity-explorer:segment-inspection', { detail: { sourceIndex: 3 } }))");
+            await page.WaitForFunctionAsync("() => testMaps['range-map'].getSource('inspection-point').serialize().data.features.length === 0");
             await page.EvaluateAsync("""
                 () => {
                     activityExplorerMap.destroy('range-map');

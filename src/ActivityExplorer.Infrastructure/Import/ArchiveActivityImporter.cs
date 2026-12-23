@@ -318,7 +318,7 @@ public sealed class ArchiveActivityImporter(
 
     private static async Task CopyLimitedAsync(Stream source, Stream destination, ExtractionState state, CancellationToken cancellationToken)
     {
-        var buffer = new byte[128 * 1024];
+        var buffer = state.CopyBuffer;
         while (true)
         {
             var read = await source.ReadAsync(buffer, cancellationToken);
@@ -520,6 +520,8 @@ public sealed class ArchiveActivityImporter(
 
     private sealed class ExtractionState
     {
+        // Entries expand sequentially, including nested archives. Concurrent imports own separate buffers.
+        public byte[] CopyBuffer { get; } = new byte[128 * 1024];
         public int EntryCount { get; set; }
         public long ExpandedBytes { get; set; }
         public int CorruptEntries { get; set; }

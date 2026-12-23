@@ -197,8 +197,7 @@ public sealed class ExplorationQueryService(IDbContextFactory<ExplorerDbContext>
                     var period = previousPeriod;
                     var start = new DateTimeOffset(startTicks, TimeSpan.Zero);
                     var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(start, previousZone).DateTime);
-                    var matches = (!period.FromUtc.HasValue || start >= period.FromUtc) &&
-                        (!period.ToUtc.HasValue || start < period.ToUtc);
+                    var matches = InPeriod(start, period);
                     if (cellCount > 0)
                     {
                         if (!first.HasValue || date < first) first = date;
@@ -249,6 +248,16 @@ public sealed class ExplorationQueryService(IDbContextFactory<ExplorerDbContext>
                            Limited = index != null && index.IsLimited,
                            CellCount = index == null ? 0 : index.CellCount
                        };
+        // Cell detail consumes only visits and contributions. Retain every stale or missing
+        // header so that any incomplete history still blocks the entire scope. Cumulative
+        // queries also need the first and last GPS dates across all cells.
+        var cellDetail = selectedCell.HasValue && !query.Cumulative;
+        if (cellDetail)
+        {
+            var cellId = selectedCell!.Value;
+            metadata = metadata.Where(activity => !activity.Current || db.ActivityExplorationCells
+                .Any(membership => membership.ActivityId == activity.Id && membership.CellId == cellId));
+        }
         var hasCellSets = !selectedCell.HasValue && await db.Database.SqlQueryRaw<long>("""
             SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'ActivityExplorationCellSets') AS "Value"
             """).SingleAsync(cancellationToken) != 0;
@@ -280,6 +289,27 @@ public sealed class ExplorationQueryService(IDbContextFactory<ExplorerDbContext>
 
         var periodByOwner = periods.ToDictionary(period => period.OwnerId);
         var zones = periods.ToDictionary(period => period.OwnerId, period => ReportingTimeZone.Resolve(period.TimeZoneId));
+        var cells = new Dictionary<int, CellRow>();
+        var contributions = new List<ExplorationContribution>();
+        if (cellDetail)
+        {
+            // After the completeness check every row is a confirmed member. No lookup
+            // by activity or whole-history date array is needed to build this detail.
+            var cellId = selectedCell!.Value;
+            foreach (var row in rows)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var period = periodByOwner[row.OwnerId];
+                var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(row.StartTimeUtc, zones[row.OwnerId]).DateTime);
+                var matches = InPeriod(row.StartTimeUtc, period);
+                AccumulateCell(cells, cellId, date, period, matches);
+                if (matches)
+                    contributions.Add(new(row.Id, row.OwnerId, period.OwnerName, row.Title, row.Sport, date, row.StartTimeUtc));
+            }
+            if (cells.TryGetValue(cellId, out var selected)) selected.IsNew = !selected.VisitedBeforeRange;
+            await transaction.CommitAsync(cancellationToken);
+            return new(status, null, periods, cells, contributions, provisionalHistoryMonth);
+        }
         var useCellSets = hasCellSets;
         if (useCellSets)
         {
@@ -314,8 +344,6 @@ public sealed class ExplorationQueryService(IDbContextFactory<ExplorerDbContext>
             cancellationToken.ThrowIfCancellationRequested();
             activity.IsMatching = Matches(activity, periodByOwner[activity.OwnerId], query.Cumulative, through);
         }
-        var cells = new Dictionary<int, CellRow>();
-        var contributions = new List<ExplorationContribution>();
         if (useCellSets)
         {
             foreach (var activity in activities.Values)
@@ -421,9 +449,10 @@ public sealed class ExplorationQueryService(IDbContextFactory<ExplorerDbContext>
     }
 
     private static bool Matches(ActivityRow activity, ResolvedOwnerPeriod period, bool cumulative, DateOnly? through) =>
-        cumulative ? through.HasValue && activity.Date <= through :
-            (!period.FromUtc.HasValue || activity.StartTimeUtc >= period.FromUtc) &&
-            (!period.ToUtc.HasValue || activity.StartTimeUtc < period.ToUtc);
+        cumulative ? through.HasValue && activity.Date <= through : InPeriod(activity.StartTimeUtc, period);
+
+    private static bool InPeriod(DateTimeOffset start, ResolvedOwnerPeriod period) =>
+        (!period.FromUtc.HasValue || start >= period.FromUtc) && (!period.ToUtc.HasValue || start < period.ToUtc);
 
     private static DateOnly Month(DateOnly date) => new(date.Year, date.Month, 1);
 

@@ -15,24 +15,30 @@ public sealed class BadgeService(IDbContextFactory<ExplorerDbContext> contextFac
 
     public async Task<IReadOnlyList<BadgeProfileOverview>> GetOverviewAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
     {
-        (Guid Id, string Name)[] owners;
-        await using (var db = await contextFactory.CreateDbContextAsync(cancellationToken))
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        // Stream one profile at a time from the same statement, including owners with no activities.
+        // The evaluator applies the canonical time and activity-ID ordering.
+        var owners = db.Owners.AsNoTracking().OrderBy(owner => owner.DisplayName).Select(owner => new
         {
-            var rows = await db.Owners.AsNoTracking().OrderBy(x => x.DisplayName).Select(x => new { x.Id, x.DisplayName }).ToArrayAsync(cancellationToken);
-            owners = rows.Select(x => (x.Id, x.DisplayName)).ToArray();
-        }
+            owner.Id,
+            owner.DisplayName,
+            owner.TimeZoneId,
+            Activities = db.Activities.Where(x => x.OwnerId == owner.Id)
+                .Select(x => new BadgeActivity(x.Id, x.Sport, x.StartTimeUtc, x.Title, x.DistanceMeters,
+                    x.MovingTimeSeconds, x.MovingTimeSource, x.ElevationGainMeters)).ToArray()
+        });
         var now = timeProvider.GetUtcNow();
         var result = new List<BadgeProfileOverview>();
-        foreach (var owner in owners)
+        await foreach (var owner in owners.AsAsyncEnumerable().WithCancellation(cancellationToken))
         {
             try
             {
-                var (name, timeZone, activities) = await CaptureAsync(owner.Id, cancellationToken);
-                result.Add(BadgeEvaluator.EvaluateOverview(owner.Id, name, timeZone, activities, month, now, cancellationToken));
+                result.Add(BadgeEvaluator.EvaluateOverview(owner.Id, owner.DisplayName, owner.TimeZoneId,
+                    owner.Activities, month, now, cancellationToken));
             }
             catch (InvalidOperationException exception)
             {
-                result.Add(new(owner.Id, owner.Name, null, 0, null, exception.Message));
+                result.Add(new(owner.Id, owner.DisplayName, null, 0, null, exception.Message));
             }
         }
         return result;
